@@ -78,9 +78,7 @@ export default function EditorPanel({
                 <div
                   key={r.index}
                   className={`rounded-md border bg-slate-50 p-3.5 dark:bg-[#0c1015] ${
-                    r.passed
-                      ? "border-dojo-pass/50"
-                      : "border-dojo-fail/50"
+                    r.passed ? "border-[#3d9a7a]" : "border-[#d46565]"
                   }`}
                 >
                   <div className="mb-1.5 flex justify-between gap-2 font-semibold">
