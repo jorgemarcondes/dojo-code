@@ -420,7 +420,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#e8eef5_0%,_transparent_50%),radial-gradient(ellipse_at_bottom_right,_#e6f0ea_0%,_transparent_45%),#f4f6f8] font-sans text-slate-900 antialiased dark:bg-[radial-gradient(ellipse_at_top_left,_#1a2834_0%,_transparent_50%),radial-gradient(ellipse_at_bottom_right,_#15221c_0%,_transparent_45%),#0f1419] dark:text-[#e7ecf2]">
+    <div className="app-shell min-h-screen font-sans text-slate-900 antialiased dark:text-[#e7ecf2]">
       <div className="grid min-h-screen grid-cols-1 items-start md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
         <Sidebar
           problems={problems}
@@ -434,7 +434,7 @@ export default function App() {
         <div className="mx-auto w-full max-w-[920px] px-5 pb-12 pt-8 sm:px-3.5">
           <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="m-0 text-[clamp(2rem,5vw,2.75rem)] font-bold tracking-tight">
+              <h1 className="brand-title m-0 font-bold tracking-tight">
                 dojo-code
               </h1>
               <p className="mt-1.5 text-base text-slate-500 dark:text-[#9aa8b8]">
