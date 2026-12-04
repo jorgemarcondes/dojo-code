@@ -1,4 +1,10 @@
-import { useMemo, useState, type DragEvent } from "react";
+import {
+  Fragment,
+  useMemo,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import { NavLink } from "react-router-dom";
 import type { Folder, SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
@@ -18,7 +24,8 @@ type Props = {
   onRefresh: () => void;
   onCreateFolder: () => void;
   onDeleteFolder: (folderId: number) => void;
-  onMoveProblem: (problemId: number, folderId: number | null) => void;
+  onMoveProblem: (problemId: number, folderId: number | null) => Promise<void> | void;
+  onReorderProblems: (folderId: number | null, orderedIds: number[]) => Promise<void> | void;
 };
 
 const navItem =
@@ -29,6 +36,10 @@ const navIdle =
   "text-slate-600 hover:bg-slate-200/70 dark:text-[#9aa8b8] dark:hover:bg-[#1a222c]";
 
 const PROBLEM_DRAG_TYPE = "application/x-dojo-problem-id";
+const DROP_INDICATOR_BASE =
+  "h-2 rounded-full transition before:block before:h-[2px] before:w-full before:rounded-full";
+const DROP_INDICATOR_ACTIVE =
+  "bg-dojo-accent/15 before:bg-dojo-accent dark:bg-[#14352c] dark:before:bg-dojo-accent";
 
 function CheckIcon() {
   return (
@@ -115,10 +126,12 @@ function ChallengeItem({
   item,
   selected,
   onDragStart,
+  children,
 }: {
   item: SavedProblemSummary;
   selected: boolean;
   onDragStart: (event: DragEvent, problemId: number) => void;
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const completionMs =
@@ -157,7 +170,30 @@ function ChallengeItem({
           </p>
         ) : null}
       </NavLink>
+      {children}
     </li>
+  );
+}
+
+function DropIndicator({
+  active,
+  onDragOver,
+  onDrop,
+  onDragLeave,
+}: {
+  active: boolean;
+  onDragOver: (event: DragEvent) => void;
+  onDrop: (event: DragEvent) => void;
+  onDragLeave: () => void;
+}) {
+  return (
+    <li
+      className={`${DROP_INDICATOR_BASE} ${active ? DROP_INDICATOR_ACTIVE : "before:bg-transparent"}`}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragLeave={onDragLeave}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -172,6 +208,7 @@ export default function Sidebar({
   onCreateFolder,
   onDeleteFolder,
   onMoveProblem,
+  onReorderProblems,
 }: Props) {
   const { t } = useI18n();
   const empty = problems.length === 0 && folders.length === 0;
@@ -244,6 +281,60 @@ export default function Sidebar({
 
   function clearDropTarget() {
     setDragOverTarget(null);
+  }
+
+  function reorderIds(
+    ids: number[],
+    problemId: number,
+    insertIndex: number
+  ): number[] {
+    const currentIndex = ids.indexOf(problemId);
+    if (currentIndex === -1) return ids;
+    const next = [...ids];
+    next.splice(currentIndex, 1);
+    const boundedIndex = Math.max(0, Math.min(insertIndex, next.length));
+    next.splice(boundedIndex, 0, problemId);
+    return next;
+  }
+
+  async function handleDropAtIndex(
+    event: DragEvent,
+    folderId: number | null,
+    orderedItems: SavedProblemSummary[],
+    insertIndex: number
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+    clearDropTarget();
+
+    const problemId = readDraggedProblemId(event);
+    if (problemId == null) return;
+
+    const current = problems.find((p) => p.id === problemId);
+    if (!current) return;
+
+    const currentFolderId = problemFolderId(current);
+    const containerIds = orderedItems.map((item) => item.id);
+
+    if (currentFolderId !== folderId) {
+      const nextIds = [
+        ...containerIds.slice(0, insertIndex),
+        problemId,
+        ...containerIds.slice(insertIndex),
+      ];
+      await onMoveProblem(problemId, folderId);
+      await onReorderProblems(folderId, nextIds);
+      return;
+    }
+
+    const reorderedIds = reorderIds(containerIds, problemId, insertIndex);
+    if (
+      reorderedIds.length === containerIds.length &&
+      reorderedIds.every((id, index) => id === containerIds[index])
+    ) {
+      return;
+    }
+    await onReorderProblems(folderId, reorderedIds);
   }
 
   function handleDropOnFolder(event: DragEvent, folderId: number) {
@@ -397,13 +488,53 @@ export default function Sidebar({
                   </div>
                   {open ? (
                     <ul className="m-0 flex list-none flex-col gap-2 px-2 pb-2 pt-0">
-                      {folderProblems.map((item) => (
-                        <ChallengeItem
-                          key={item.id}
-                          item={item}
-                          selected={activeChallengeId === item.id}
-                          onDragStart={handleProblemDragStart}
-                        />
+                      <DropIndicator
+                        active={dragOverTarget === `${dropKey}:index:0`}
+                        onDragOver={(event) =>
+                          allowDrop(event, `${dropKey}:index:0`)
+                        }
+                        onDrop={(event) => {
+                          void handleDropAtIndex(event, folder.id, folderProblems, 0);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverTarget === `${dropKey}:index:0`) {
+                            clearDropTarget();
+                          }
+                        }}
+                      />
+                      {folderProblems.map((item, index) => (
+                        <Fragment key={item.id}>
+                          <ChallengeItem
+                            item={item}
+                            selected={activeChallengeId === item.id}
+                            onDragStart={handleProblemDragStart}
+                          />
+                          <DropIndicator
+                            active={
+                              dragOverTarget ===
+                              `${dropKey}:index:${index + 1}`
+                            }
+                            onDragOver={(event) =>
+                              allowDrop(event, `${dropKey}:index:${index + 1}`)
+                            }
+                            onDrop={(event) => {
+                              void handleDropAtIndex(
+                                event,
+                                folder.id,
+                                folderProblems,
+                                index + 1
+                              );
+                            }}
+                            onDragLeave={() => {
+                              if (
+                                dragOverTarget ===
+                                `${dropKey}:index:${index + 1}`
+                              ) {
+                                clearDropTarget();
+                              }
+                            }}
+                          />
+                        </Fragment>
                       ))}
                     </ul>
                   ) : null}
@@ -438,13 +569,43 @@ export default function Sidebar({
                 className="m-0 flex list-none flex-col gap-2 p-0"
                 aria-live="polite"
               >
-                {rootProblems.map((item) => (
-                  <ChallengeItem
-                    key={item.id}
-                    item={item}
-                    selected={activeChallengeId === item.id}
-                    onDragStart={handleProblemDragStart}
-                  />
+                <DropIndicator
+                  active={dragOverTarget === "root:index:0"}
+                  onDragOver={(event) => allowDrop(event, "root:index:0")}
+                  onDrop={(event) => {
+                    void handleDropAtIndex(event, null, rootProblems, 0);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverTarget === "root:index:0") clearDropTarget();
+                  }}
+                />
+                {rootProblems.map((item, index) => (
+                  <Fragment key={item.id}>
+                    <ChallengeItem
+                      item={item}
+                      selected={activeChallengeId === item.id}
+                      onDragStart={handleProblemDragStart}
+                    />
+                    <DropIndicator
+                      active={dragOverTarget === `root:index:${index + 1}`}
+                      onDragOver={(event) =>
+                        allowDrop(event, `root:index:${index + 1}`)
+                      }
+                      onDrop={(event) => {
+                        void handleDropAtIndex(
+                          event,
+                          null,
+                          rootProblems,
+                          index + 1
+                        );
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverTarget === `root:index:${index + 1}`) {
+                          clearDropTarget();
+                        }
+                      }}
+                    />
+                  </Fragment>
                 ))}
               </ul>
             </div>

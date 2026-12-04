@@ -29,6 +29,8 @@
   "status.folderDeleteFailed": "Failed to delete folder: {error}",
   "status.challengeMoved": "Challenge moved.",
   "status.challengeMoveFailed": "Failed to move challenge: {error}",
+  "status.challengeReordered": "Challenge order updated.",
+  "status.challengeReorderFailed": "Failed to update challenge order: {error}",
 
   "header.tagline": "Local TypeScript challenge practice — no remote execution.",
   "header.create": "Create challenge",

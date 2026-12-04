@@ -29,6 +29,8 @@
   "status.folderDeleteFailed": "Falha ao excluir pasta: {error}",
   "status.challengeMoved": "Desafio movido.",
   "status.challengeMoveFailed": "Falha ao mover desafio: {error}",
+  "status.challengeReordered": "Ordem dos desafios atualizada.",
+  "status.challengeReorderFailed": "Falha ao atualizar a ordem dos desafios: {error}",
 
   "header.tagline": "Treino local de desafios em TypeScript — sem execução remota.",
   "header.create": "Criar desafio",
