@@ -14,7 +14,16 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Dev starts **both** the Express API (`:3000`) and the Vite React UI (`:5173`) via `concurrently`. Open [http://localhost:5173](http://localhost:5173) — Vite proxies `/api` to Express.
+
+Production-style (API serves the built UI):
+
+```bash
+npm run build
+npm start
+```
+
+Then open [http://localhost:3000](http://localhost:3000).
 
 ## Workflow
 
@@ -30,9 +39,11 @@ You can also click **Carregar exemplo Two Sum** to try the bundled `examples/two
 
 The problem view lists attached test cases (count + input/expected). The sidebar shows each saved problem’s test-case count.
 
+Use **Tema claro / Tema escuro** to toggle class-based light/dark mode (preference stored in `localStorage`).
+
 ## Problem history
 
-The left sidebar lists problems you save locally:
+The left sidebar lists problems you save locally (always visible on page load):
 
 1. Render a problem (paste JSON or load the example).
 2. Click **Salvar no histórico**.
@@ -92,14 +103,23 @@ dojo-code/
 ├── data/                 # local only (gitignored)
 │   └── problems.db       # sql.js SQLite store
 ├── src/
-│   ├── server.ts         # Express + static web + APIs
+│   ├── server.ts         # Express API (+ static web/dist in prod)
 │   ├── problems-db.ts    # sql.js persistence for history
 │   ├── runner.ts         # local child_process test runner
 │   └── types.ts
-└── web/
+└── web/                  # Vite + React + Tailwind UI
     ├── index.html
-    ├── app.js
-    └── style.css
+    ├── vite.config.ts
+    ├── tailwind.config.js
+    ├── tsconfig.json
+    ├── src/
+    │   ├── main.tsx
+    │   ├── App.tsx
+    │   ├── index.css
+    │   ├── components/
+    │   ├── api/
+    │   └── lib/
+    └── dist/             # production build (gitignored)
 ```
 
 ## Safety / responsibility
@@ -112,6 +132,9 @@ dojo-code/
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Start server with file watch (`tsx watch`) |
-| `npm start` | Start server once |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run dev` | Express API + Vite UI together (`concurrently`) |
+| `npm run dev:server` | Express API only (`tsx watch`) |
+| `npm run dev:web` | Vite React UI only (proxies `/api` → `:3000`) |
+| `npm run build` | Build UI into `web/dist` |
+| `npm start` | Express once (serves `web/dist` when present) |
+| `npm run typecheck` | `tsc --noEmit` for server + web |

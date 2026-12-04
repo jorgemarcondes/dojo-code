@@ -1,4 +1,5 @@
 import express from "express";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +16,7 @@ import type { Problem, RunRequest } from "./types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
-const webDir = join(root, "web");
+const webDistDir = join(root, "web", "dist");
 const promptsDir = join(root, "prompts");
 const examplesDir = join(root, "examples");
 
@@ -40,7 +41,6 @@ function isProblem(value: unknown): value is Problem {
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
-app.use(express.static(webDir));
 
 const PROMPT_FILES = {
   problem: "generate-problem.md",
@@ -255,7 +255,26 @@ app.delete("/api/problems/:id", async (req, res) => {
   }
 });
 
+const hasWebDist = existsSync(join(webDistDir, "index.html"));
+if (hasWebDist) {
+  app.use(express.static(webDistDir));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api")) {
+      next();
+      return;
+    }
+    res.sendFile(join(webDistDir, "index.html"));
+  });
+}
+
 app.listen(PORT, () => {
-  console.log(`dojo-code listening on http://localhost:${PORT}`);
+  console.log(`dojo-code API on http://localhost:${PORT}`);
   console.log(`problem history db: ${DB_PATH}`);
+  if (hasWebDist) {
+    console.log(`serving UI from web/dist`);
+  } else {
+    console.log(
+      `web/dist missing — run "npm run build", or use "npm run dev" (Vite on :5173)`
+    );
+  }
 });
