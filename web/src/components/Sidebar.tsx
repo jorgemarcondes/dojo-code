@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import type { SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
-import { formatTimestamp } from "../lib/format";
+import { formatElapsed } from "../lib/format";
 import { btnGhost, btnSm } from "../ui";
 import StatusMessage from "./StatusMessage";
 
@@ -23,6 +23,24 @@ const navActive =
 const navIdle =
   "text-slate-600 hover:bg-slate-200/70 dark:text-[#9aa8b8] dark:hover:bg-[#1a222c]";
 
+function CheckIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-3.5 w-3.5 shrink-0 text-dojo-pass"
+      aria-hidden="true"
+    >
+      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+    </svg>
+  );
+}
+
 export default function Sidebar({
   view,
   activeChallengeId,
@@ -31,7 +49,7 @@ export default function Sidebar({
   statusKind,
   onRefresh,
 }: Props) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const empty = problems.length === 0;
   const libraryActive = view === "library" || view === "workspace";
   const showLibrary = libraryActive;
@@ -91,19 +109,13 @@ export default function Sidebar({
           </p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-live="polite">
             {problems.map((item) => {
-              const count =
-                typeof item.test_case_count === "number"
-                  ? item.test_case_count
+              const completionMs =
+                typeof item.completion_ms === "number" &&
+                Number.isFinite(item.completion_ms)
+                  ? item.completion_ms
                   : null;
-              const when = formatTimestamp(item.created_at, locale);
-              const meta =
-                count === null
-                  ? when
-                  : t("nav.testsMeta", {
-                      count,
-                      suffix: count === 1 ? "" : "s",
-                      when,
-                    });
+              const duration =
+                completionMs != null ? formatElapsed(completionMs) : null;
               const selected = activeChallengeId === item.id;
 
               return (
@@ -124,9 +136,16 @@ export default function Sidebar({
                     <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
                       {item.title}
                     </p>
-                    <p className="m-0 mt-1 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]">
-                      {meta}
-                    </p>
+                    {duration != null ? (
+                      <p
+                        className="m-0 mt-1 flex items-center gap-1.5 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]"
+                        title={t("nav.completedTitle", { duration })}
+                        aria-label={t("nav.completedAria", { duration })}
+                      >
+                        <CheckIcon />
+                        <span className="font-mono tabular-nums">{duration}</span>
+                      </p>
+                    ) : null}
                   </NavLink>
                 </li>
               );

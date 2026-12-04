@@ -10,7 +10,8 @@
   "nav.load": "Load",
   "nav.delete": "Delete",
   "nav.empty": "No saved challenges.",
-  "nav.testsMeta": "{count} test{suffix} · {when}",
+  "nav.completedAria": "Completed in {duration}",
+  "nav.completedTitle": "Completed in {duration}",
 
   "header.tagline": "Local TypeScript challenge practice — no remote execution.",
   "header.create": "Create challenge",

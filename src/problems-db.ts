@@ -14,6 +14,8 @@ export type SavedProblemSummary = {
   title: string;
   created_at: string;
   test_case_count: number;
+  /** Elapsed attempt time in ms when first all-green; null if not completed. */
+  completion_ms: number | null;
 };
 
 function countTestCases(content: string): number {
@@ -54,15 +56,31 @@ async function persist(): Promise<void> {
   await writeFile(DB_PATH, Buffer.from(data));
 }
 
+function tableHasColumn(
+  database: Database,
+  table: string,
+  column: string
+): boolean {
+  const result = database.exec(`PRAGMA table_info(${table})`);
+  if (!result.length) return false;
+  const nameIdx = result[0].columns.indexOf("name");
+  if (nameIdx < 0) return false;
+  return result[0].values.some((row) => String(row[nameIdx]) === column);
+}
+
 function ensureSchema(database: Database): void {
   database.run(`
     CREATE TABLE IF NOT EXISTS problems (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
       content TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      completion_ms INTEGER
     )
   `);
+  if (!tableHasColumn(database, "problems", "completion_ms")) {
+    database.run("ALTER TABLE problems ADD COLUMN completion_ms INTEGER");
+  }
 }
 
 export async function getDb(): Promise<Database> {
@@ -80,10 +98,16 @@ export async function getDb(): Promise<Database> {
   return db;
 }
 
+function parseCompletionMs(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
 export async function listProblems(): Promise<SavedProblemSummary[]> {
   const database = await getDb();
   const result = database.exec(
-    "SELECT id, title, content, created_at FROM problems ORDER BY datetime(created_at) DESC, id DESC"
+    "SELECT id, title, content, created_at, completion_ms FROM problems ORDER BY datetime(created_at) DESC, id DESC"
   );
   if (!result.length) return [];
 
@@ -99,6 +123,7 @@ export async function listProblems(): Promise<SavedProblemSummary[]> {
       title: String(record.title),
       created_at: String(record.created_at),
       test_case_count: countTestCases(content),
+      completion_ms: parseCompletionMs(record.completion_ms),
     };
   });
 }
@@ -170,4 +195,42 @@ export async function deleteProblem(id: number): Promise<boolean> {
   const changes = database.getRowsModified();
   await persist();
   return changes > 0;
+}
+
+/**
+ * Persist first completion time (ms). No-op if already completed.
+ * Returns current completion_ms after the call, or null if problem missing.
+ */
+export async function setProblemCompletion(
+  id: number,
+  completionMs: number
+): Promise<{ id: number; completion_ms: number } | null> {
+  const database = await getDb();
+  const exists = database.prepare("SELECT id FROM problems WHERE id = ?");
+  exists.bind([id]);
+  if (!exists.step()) {
+    exists.free();
+    return null;
+  }
+  exists.free();
+
+  const ms = Math.max(0, Math.floor(completionMs));
+  database.run(
+    "UPDATE problems SET completion_ms = ? WHERE id = ? AND completion_ms IS NULL",
+    [ms, id]
+  );
+  await persist();
+
+  const stmt = database.prepare(
+    "SELECT completion_ms FROM problems WHERE id = ?"
+  );
+  stmt.bind([id]);
+  if (!stmt.step()) {
+    stmt.free();
+    return null;
+  }
+  const current = parseCompletionMs(stmt.getAsObject().completion_ms);
+  stmt.free();
+  if (current == null) return null;
+  return { id, completion_ms: current };
 }

@@ -5,6 +5,8 @@ export type SavedProblemSummary = {
   title: string;
   created_at: string;
   test_case_count?: number;
+  /** Elapsed attempt time in ms when first all-green; null/undefined if not completed. */
+  completion_ms?: number | null;
 };
 
 export type SavedProblem = SavedProblemSummary & {
@@ -90,6 +92,27 @@ export async function deleteProblem(id: number): Promise<void> {
   if (!res.ok && res.status !== 204) {
     throw new Error(await readError(res));
   }
+}
+
+export async function markProblemCompletion(
+  id: number,
+  completionMs: number
+): Promise<{ id: number; completion_ms: number }> {
+  const res = await fetch(`/api/problems/${id}/completion`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ completion_ms: completionMs }),
+  });
+  const data = (await res.json()) as {
+    id?: number;
+    completion_ms?: number;
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return {
+    id: Number(data.id),
+    completion_ms: Number(data.completion_ms),
+  };
 }
 
 export async function runTests(
