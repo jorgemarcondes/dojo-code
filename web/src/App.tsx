@@ -534,9 +534,19 @@ export default function App() {
         >
           <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="brand-title m-0 font-bold tracking-tight">
-                dojo-code
-              </h1>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/ninja.svg"
+                  alt=""
+                  width={48}
+                  height={48}
+                  className="brand-icon h-10 w-10 shrink-0 sm:h-12 sm:w-12"
+                  aria-hidden="true"
+                />
+                <h1 className="brand-title m-0 font-bold tracking-tight">
+                  dojo-code
+                </h1>
+              </div>
               {view !== "workspace" ? (
                 <p className="mt-1.5 text-base text-slate-500 dark:text-[#9aa8b8]">
                   {t("header.tagline")}
