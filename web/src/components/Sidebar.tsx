@@ -1,3 +1,4 @@
+import { NavLink } from "react-router-dom";
 import type { SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { formatTimestamp } from "../lib/format";
@@ -8,17 +9,16 @@ export type AppView = "dashboard" | "library" | "workspace";
 
 type Props = {
   view: AppView;
+  activeChallengeId: number | null;
   problems: SavedProblemSummary[];
   status: string;
   statusKind: "ok" | "error" | null;
-  onNavigate: (view: AppView) => void;
   onRefresh: () => void;
-  onLoad: (id: number) => void;
   onDelete: (id: number) => void;
 };
 
 const navItem =
-  "block w-full rounded-md px-3 py-2 text-left text-[0.92rem] font-semibold transition";
+  "block w-full rounded-md px-3 py-2 text-left text-[0.92rem] font-semibold transition no-underline";
 const navActive =
   "bg-dojo-accent/15 text-slate-900 dark:bg-[#14352c] dark:text-[#e7ecf2]";
 const navIdle =
@@ -26,12 +26,11 @@ const navIdle =
 
 export default function Sidebar({
   view,
+  activeChallengeId,
   problems,
   status,
   statusKind,
-  onNavigate,
   onRefresh,
-  onLoad,
   onDelete,
 }: Props) {
   const { t, locale } = useI18n();
@@ -47,24 +46,26 @@ export default function Sidebar({
       <nav className="mb-5" aria-label={t("nav.mainAria")}>
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           <li>
-            <button
-              type="button"
-              className={`${navItem} ${view === "dashboard" ? navActive : navIdle}`}
-              aria-current={view === "dashboard" ? "page" : undefined}
-              onClick={() => onNavigate("dashboard")}
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `${navItem} ${isActive ? navActive : navIdle}`
+              }
             >
               {t("nav.dashboard")}
-            </button>
+            </NavLink>
           </li>
           <li>
-            <button
-              type="button"
-              className={`${navItem} ${libraryActive ? navActive : navIdle}`}
+            <NavLink
+              to="/library"
+              className={() =>
+                `${navItem} ${libraryActive ? navActive : navIdle}`
+              }
               aria-current={libraryActive ? "page" : undefined}
-              onClick={() => onNavigate("library")}
             >
               {t("nav.library")}
-            </button>
+            </NavLink>
           </li>
         </ul>
       </nav>
@@ -105,17 +106,22 @@ export default function Sidebar({
                       suffix: count === 1 ? "" : "s",
                       when,
                     });
+              const selected = activeChallengeId === item.id;
 
               return (
                 <li
                   key={item.id}
-                  className="flex flex-col gap-1.5 rounded-md border border-slate-200 bg-white p-2.5 transition hover:border-dojo-accent/50 dark:border-[#2a3441] dark:bg-[#0c1015] dark:hover:border-dojo-accent/40"
+                  className={`flex flex-col gap-1.5 rounded-md border p-2.5 transition ${
+                    selected
+                      ? "border-dojo-accent bg-dojo-accent/10 dark:border-dojo-accent/70 dark:bg-[#14352c]"
+                      : "border-slate-200 bg-white hover:border-dojo-accent/50 dark:border-[#2a3441] dark:bg-[#0c1015] dark:hover:border-dojo-accent/40"
+                  }`}
                   data-id={String(item.id)}
+                  aria-current={selected ? "page" : undefined}
                 >
-                  <button
-                    type="button"
-                    className="m-0 w-full cursor-pointer border-0 bg-transparent p-0 text-left"
-                    onClick={() => onLoad(item.id)}
+                  <NavLink
+                    to={`/challenges/${item.id}`}
+                    className="m-0 w-full cursor-pointer border-0 bg-transparent p-0 text-left no-underline"
                   >
                     <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
                       {item.title}
@@ -123,7 +129,7 @@ export default function Sidebar({
                     <p className="m-0 mt-1 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]">
                       {meta}
                     </p>
-                  </button>
+                  </NavLink>
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
