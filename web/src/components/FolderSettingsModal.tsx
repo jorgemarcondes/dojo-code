@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { DeleteFolderMode, Folder, SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { btnDanger, btnGhost, btnPrimary, fieldLabel } from "../ui";
@@ -51,6 +52,11 @@ export default function FolderSettingsModal({
   const [deleteMode, setDeleteMode] =
     useState<DeleteFolderMode>("move-to-root");
   const inputRef = useRef<HTMLInputElement>(null);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setPortalTarget(document.body);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -76,11 +82,11 @@ export default function FolderSettingsModal({
     };
   }, [open, onClose]);
 
-  if (!open || !folder) return null;
+  if (!open || !folder || !portalTarget) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-8"
+      className="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 sm:p-8"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -90,7 +96,7 @@ export default function FolderSettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="folder-settings-title"
-        className="my-4 w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-6 shadow-xl dark:border-[#2a3441] dark:bg-[#171d25]"
+        className="relative z-[1001] my-4 w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-6 shadow-xl dark:border-[#2a3441] dark:bg-[#171d25]"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
@@ -282,6 +288,7 @@ export default function FolderSettingsModal({
           </button>
         </section>
       </div>
-    </div>
+    </div>,
+    portalTarget
   );
 }
