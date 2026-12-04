@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import type { Problem, RunResponse } from "@shared/types";
 import {
@@ -12,7 +12,9 @@ import {
   type SavedProblemSummary,
 } from "./api/client";
 import ChallengeSettingsModal from "./components/ChallengeSettingsModal";
-import ChallengeWorkspace from "./components/ChallengeWorkspace";
+import ChallengeWorkspace, {
+  type EditorSaveStatus,
+} from "./components/ChallengeWorkspace";
 import CreateChallengeModal from "./components/CreateChallengeModal";
 import DashboardView from "./components/DashboardView";
 import ProfileMenu from "./components/ProfileMenu";
@@ -101,6 +103,12 @@ export default function App() {
   const [runStatus, setRunStatus] = useState<StatusState>(emptyStatus);
   const [results, setResults] = useState<RunResponse | null>(null);
   const [running, setRunning] = useState(false);
+  const [editorSaveStatus, setEditorSaveStatus] =
+    useState<EditorSaveStatus>("idle");
+
+  const currentProblemRef = useRef<Problem | null>(null);
+  const lastPersistedCodeRef = useRef<string>("");
+  const editorSaveRequestIdRef = useRef(0);
 
   const totalTestCases = useMemo(
     () =>
@@ -115,6 +123,10 @@ export default function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    currentProblemRef.current = currentProblem;
+  }, [currentProblem]);
 
   const refreshHistory = useCallback(async () => {
     setHistoryStatus({ message: t("status.loadingLibrary"), kind: null });
@@ -163,10 +175,59 @@ export default function App() {
       typeof problem.starter_code.typescript === "string"
         ? problem.starter_code.typescript
         : "";
+    lastPersistedCodeRef.current = starter;
+    editorSaveRequestIdRef.current += 1;
+    setEditorSaveStatus("idle");
     setCode(starter);
     setResults(null);
     setRunStatus(emptyStatus);
   }
+
+  // Debounced autosave of editor code into starter_code.typescript (saved challenges only).
+  useEffect(() => {
+    if (currentSavedId == null) {
+      setEditorSaveStatus("idle");
+      return;
+    }
+    if (!currentProblemRef.current) return;
+    if (code === lastPersistedCodeRef.current) return;
+
+    const savedId = currentSavedId;
+    const requestId = ++editorSaveRequestIdRef.current;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const problem = currentProblemRef.current;
+        if (!problem || requestId !== editorSaveRequestIdRef.current) return;
+
+        setEditorSaveStatus("saving");
+        try {
+          const nextProblem: Problem = {
+            ...problem,
+            starter_code: {
+              ...(problem.starter_code ?? { typescript: "" }),
+              typescript: code,
+            },
+          };
+          const nextRaw = JSON.stringify(nextProblem, null, 2);
+          await updateProblem(savedId, nextProblem.title, nextRaw);
+          if (requestId !== editorSaveRequestIdRef.current) return;
+
+          lastPersistedCodeRef.current = code;
+          currentProblemRef.current = nextProblem;
+          setCurrentProblem(nextProblem);
+          setCurrentRawJson(nextRaw);
+          setEditorSaveStatus("saved");
+        } catch {
+          if (requestId !== editorSaveRequestIdRef.current) return;
+          setEditorSaveStatus("error");
+        }
+      })();
+    }, 650);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [code, currentSavedId]);
 
   async function persistProblem(
     problem: Problem,
@@ -504,6 +565,9 @@ export default function App() {
         setCurrentSavedId(null);
         setCurrentProblem(null);
         setCurrentRawJson(null);
+        lastPersistedCodeRef.current = "";
+        editorSaveRequestIdRef.current += 1;
+        setEditorSaveStatus("idle");
         setCode("");
         setResults(null);
         setTestCasesOpen(false);
@@ -652,6 +716,7 @@ export default function App() {
               results={results}
               running={running}
               savedId={currentSavedId}
+              editorSaveStatus={editorSaveStatus}
               onCodeChange={setCode}
               onRun={() => void handleRun()}
               onOpenTestCases={() => {
