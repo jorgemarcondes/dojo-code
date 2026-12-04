@@ -1,4 +1,5 @@
 import type { SavedProblemSummary } from "../api/client";
+import { useI18n } from "../i18n/context";
 import { formatTimestamp } from "../lib/format";
 import { btnDanger, btnGhost, btnSm } from "../ui";
 import StatusMessage from "./StatusMessage";
@@ -33,15 +34,16 @@ export default function Sidebar({
   onLoad,
   onDelete,
 }: Props) {
+  const { t, locale } = useI18n();
   const empty = problems.length === 0;
   const showLibrary = view === "library";
 
   return (
     <aside
       className="relative h-auto overflow-auto border-b border-slate-200 bg-slate-50 p-4 pb-6 dark:border-[#2a3441] dark:bg-[#171d25] md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r"
-      aria-label="Navegação"
+      aria-label={t("nav.aria")}
     >
-      <nav className="mb-5" aria-label="Principal">
+      <nav className="mb-5" aria-label={t("nav.mainAria")}>
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           <li>
             <button
@@ -50,7 +52,7 @@ export default function Sidebar({
               aria-current={view === "dashboard" ? "page" : undefined}
               onClick={() => onNavigate("dashboard")}
             >
-              Dashboard
+              {t("nav.dashboard")}
             </button>
           </li>
           <li>
@@ -60,7 +62,7 @@ export default function Sidebar({
               aria-current={view === "library" ? "page" : undefined}
               onClick={() => onNavigate("library")}
             >
-              Minha biblioteca
+              {t("nav.library")}
             </button>
           </li>
         </ul>
@@ -73,19 +75,19 @@ export default function Sidebar({
               id="library-title"
               className="m-0 text-base font-semibold tracking-wide text-slate-900 dark:text-[#e7ecf2]"
             >
-              Desafios salvos
+              {t("nav.savedTitle")}
             </h2>
             <button
               type="button"
               className={`${btnGhost} ${btnSm}`}
-              title="Atualizar lista"
+              title={t("nav.refreshTitle")}
               onClick={onRefresh}
             >
-              Atualizar
+              {t("nav.refresh")}
             </button>
           </div>
           <p className="mb-4 mt-0 text-[0.8rem] text-slate-500 dark:text-[#9aa8b8]">
-            Desafios salvos para revisitar depois.
+            {t("nav.savedHint")}
           </p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-live="polite">
             {problems.map((item) => {
@@ -93,10 +95,15 @@ export default function Sidebar({
                 typeof item.test_case_count === "number"
                   ? item.test_case_count
                   : null;
+              const when = formatTimestamp(item.created_at, locale);
               const meta =
                 count === null
-                  ? formatTimestamp(item.created_at)
-                  : `${count} teste${count === 1 ? "" : "s"} · ${formatTimestamp(item.created_at)}`;
+                  ? when
+                  : t("nav.testsMeta", {
+                      count,
+                      suffix: count === 1 ? "" : "s",
+                      when,
+                    });
 
               return (
                 <li
@@ -116,14 +123,14 @@ export default function Sidebar({
                       className={`${btnGhost} ${btnSm}`}
                       onClick={() => onLoad(item.id)}
                     >
-                      Carregar
+                      {t("nav.load")}
                     </button>
                     <button
                       type="button"
                       className={`${btnDanger} ${btnSm}`}
                       onClick={() => onDelete(item.id)}
                     >
-                      Excluir
+                      {t("nav.delete")}
                     </button>
                   </div>
                 </li>
@@ -132,7 +139,7 @@ export default function Sidebar({
           </ul>
           {empty ? (
             <p className="mt-2 text-[0.85rem] text-slate-500 dark:text-[#9aa8b8]">
-              Nenhum desafio salvo.
+              {t("nav.empty")}
             </p>
           ) : null}
           <StatusMessage message={status} kind={statusKind} />
