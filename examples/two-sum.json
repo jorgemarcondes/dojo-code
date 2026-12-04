@@ -1,0 +1,59 @@
+{
+  "title": "Two Sum",
+  "difficulty": "Easy",
+  "description": "Dado um array de inteiros `nums` e um inteiro `target`, retorne os **índices** dos dois números que somam `target`.\n\nVocê pode assumir que cada entrada tem **exatamente uma** solução, e você não pode usar o mesmo elemento duas vezes.\n\nA resposta pode ser retornada em qualquer ordem.\n\n### Formato de entrada (stdin)\n\n- Linha 1: `n` (tamanho do array)\n- Linha 2: `n` inteiros separados por espaço (`nums`)\n- Linha 3: `target`\n\n### Formato de saída (stdout)\n\n- Uma linha com dois índices separados por espaço.",
+  "constraints": [
+    "2 <= n <= 10^4",
+    "-10^9 <= nums[i] <= 10^9",
+    "-10^9 <= target <= 10^9",
+    "Existe exatamente uma solução válida"
+  ],
+  "examples": [
+    {
+      "input": "4\n2 7 11 15\n9",
+      "output": "0 1",
+      "explanation": "nums[0] + nums[1] = 2 + 7 = 9"
+    },
+    {
+      "input": "3\n3 2 4\n6",
+      "output": "1 2",
+      "explanation": "nums[1] + nums[2] = 2 + 4 = 6"
+    },
+    {
+      "input": "2\n3 3\n6",
+      "output": "0 1",
+      "explanation": "nums[0] + nums[1] = 3 + 3 = 6"
+    }
+  ],
+  "test_cases": [
+    {
+      "input": "4\n2 7 11 15\n9",
+      "expected_output": "0 1"
+    },
+    {
+      "input": "3\n3 2 4\n6",
+      "expected_output": "1 2"
+    },
+    {
+      "input": "2\n3 3\n6",
+      "expected_output": "0 1"
+    },
+    {
+      "input": "5\n1 5 3 7 2\n9",
+      "expected_output": "3 4"
+    },
+    {
+      "input": "4\n0 4 3 0\n0",
+      "expected_output": "0 3"
+    },
+    {
+      "input": "3\n-1 -2 -3\n-5",
+      "expected_output": "1 2"
+    }
+  ],
+  "starter_code": {
+    "typescript": "import { createInterface } from \"node:readline\";\n\nasync function readLines(): Promise<string[]> {\n  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });\n  const lines: string[] = [];\n  for await (const line of rl) {\n    lines.push(line);\n  }\n  return lines;\n}\n\nfunction twoSum(nums: number[], target: number): [number, number] {\n  // TODO: implement\n  const map = new Map<number, number>();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (map.has(need)) {\n      return [map.get(need)!, i];\n    }\n    map.set(nums[i], i);\n  }\n  throw new Error(\"No solution\");\n}\n\nasync function main() {\n  const lines = await readLines();\n  const n = Number(lines[0].trim());\n  const nums = lines[1].trim().split(/\\s+/).map(Number);\n  const target = Number(lines[2].trim());\n  if (nums.length !== n) {\n    throw new Error(`Expected ${n} numbers, got ${nums.length}`);\n  }\n  const [i, j] = twoSum(nums, target);\n  process.stdout.write(`${i} ${j}\\n`);\n}\n\nmain().catch((err) => {\n  console.error(err);\n  process.exit(1);\n});\n"
+  },
+  "function_signature": "function twoSum(nums: number[], target: number): [number, number]",
+  "notes": "Abordagem O(n) com hash map dos valores já vistos."
+}
