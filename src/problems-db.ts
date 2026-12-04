@@ -13,9 +13,22 @@ export type SavedProblemSummary = {
   id: number;
   title: string;
   created_at: string;
+  test_case_count: number;
 };
 
-export type SavedProblem = SavedProblemSummary & {
+function countTestCases(content: string): number {
+  try {
+    const parsed = JSON.parse(content) as { test_cases?: unknown };
+    return Array.isArray(parsed?.test_cases) ? parsed.test_cases.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export type SavedProblem = {
+  id: number;
+  title: string;
+  created_at: string;
   content: string;
 };
 
@@ -70,7 +83,7 @@ export async function getDb(): Promise<Database> {
 export async function listProblems(): Promise<SavedProblemSummary[]> {
   const database = await getDb();
   const result = database.exec(
-    "SELECT id, title, created_at FROM problems ORDER BY datetime(created_at) DESC, id DESC"
+    "SELECT id, title, content, created_at FROM problems ORDER BY datetime(created_at) DESC, id DESC"
   );
   if (!result.length) return [];
 
@@ -80,10 +93,12 @@ export async function listProblems(): Promise<SavedProblemSummary[]> {
     columns.forEach((col, i) => {
       record[col] = row[i];
     });
+    const content = String(record.content ?? "");
     return {
       id: Number(record.id),
       title: String(record.title),
       created_at: String(record.created_at),
+      test_case_count: countTestCases(content),
     };
   });
 }
@@ -130,6 +145,23 @@ export async function saveProblem(
     throw new Error("Failed to read saved problem after insert");
   }
   return saved;
+}
+
+export async function updateProblem(
+  id: number,
+  title: string,
+  content: string
+): Promise<SavedProblem | null> {
+  const database = await getDb();
+  database.run("UPDATE problems SET title = ?, content = ? WHERE id = ?", [
+    title,
+    content,
+    id,
+  ]);
+  const changes = database.getRowsModified();
+  if (!changes) return null;
+  await persist();
+  return getProblem(id);
 }
 
 export async function deleteProblem(id: number): Promise<boolean> {

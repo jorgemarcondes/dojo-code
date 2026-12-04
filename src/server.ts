@@ -8,6 +8,7 @@ import {
   getProblem,
   listProblems,
   saveProblem,
+  updateProblem,
 } from "./problems-db.js";
 import { runTests } from "./runner.js";
 import type { Problem, RunRequest } from "./types.js";
@@ -41,17 +42,30 @@ const app = express();
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(webDir));
 
-app.get("/api/prompt", async (_req, res) => {
+const PROMPT_FILES = {
+  problem: "generate-problem.md",
+  "test-cases": "generate-test-cases.md",
+} as const;
+
+async function sendPrompt(
+  res: express.Response,
+  key: keyof typeof PROMPT_FILES
+): Promise<void> {
   try {
-    const prompt = await readFile(
-      join(promptsDir, "generate-problem.md"),
-      "utf8"
-    );
+    const prompt = await readFile(join(promptsDir, PROMPT_FILES[key]), "utf8");
     res.type("text/plain").send(prompt);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to read prompt template" });
   }
+}
+
+app.get("/api/prompt", async (_req, res) => {
+  await sendPrompt(res, "problem");
+});
+
+app.get("/api/prompt/test-cases", async (_req, res) => {
+  await sendPrompt(res, "test-cases");
 });
 
 app.get("/api/example/two-sum", async (_req, res) => {
@@ -168,6 +182,54 @@ app.post("/api/problems", async (req, res) => {
     console.error(err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Failed to save problem",
+    });
+  }
+});
+
+app.put("/api/problems/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid problem id" });
+      return;
+    }
+
+    const body = req.body as { title?: unknown; content?: unknown };
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const content =
+      typeof body.content === "string" ? body.content.trim() : "";
+
+    if (!title) {
+      res.status(400).json({ error: "title is required" });
+      return;
+    }
+    if (!content) {
+      res.status(400).json({ error: "content (raw JSON) is required" });
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      res.status(400).json({ error: "content must be valid JSON" });
+      return;
+    }
+    if (!parsed || typeof parsed !== "object") {
+      res.status(400).json({ error: "content must be a JSON object" });
+      return;
+    }
+
+    const saved = await updateProblem(id, title, content);
+    if (!saved) {
+      res.status(404).json({ error: "Problem not found" });
+      return;
+    }
+    res.json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to update problem",
     });
   }
 });

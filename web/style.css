@@ -107,6 +107,53 @@ body {
   font-family: var(--font-mono);
 }
 
+.history-item-meta {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.panel-hint {
+  margin: -0.35rem 0 0.85rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.tests-count {
+  margin-left: 0.35rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.test-cases-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.test-case-item {
+  padding: 0.65rem 0.75rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.test-case-item h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.test-case-item pre {
+  margin: 0.2rem 0 0.45rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
 .history-item-actions {
   display: flex;
   flex-wrap: wrap;
