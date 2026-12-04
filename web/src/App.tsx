@@ -7,10 +7,12 @@ import {
   deleteProblem,
   getProblem,
   listProblems,
+  markProblemCompletion,
   runTests,
   updateProblem,
   type SavedProblemSummary,
 } from "./api/client";
+import type { AttemptTimerHandle } from "./components/AttemptTimer";
 import ChallengeSettingsModal from "./components/ChallengeSettingsModal";
 import ChallengeWorkspace, {
   type EditorSaveStatus,
@@ -110,6 +112,7 @@ export default function App() {
   const currentProblemRef = useRef<Problem | null>(null);
   const lastPersistedCodeRef = useRef<string>("");
   const editorSaveRequestIdRef = useRef(0);
+  const attemptTimerRef = useRef<AttemptTimerHandle | null>(null);
 
   const totalTestCases = useMemo(
     () =>
@@ -616,6 +619,35 @@ export default function App() {
           data.failed === 0 ? t("status.allPassed") : t("status.someFailed"),
         kind: data.failed === 0 ? "ok" : "error",
       });
+
+      // First all-green after the attempt timer was started → persist duration
+      if (
+        data.failed === 0 &&
+        currentSavedId != null &&
+        attemptTimerRef.current?.hasStarted()
+      ) {
+        const alreadyDone = problems.some(
+          (p) => p.id === currentSavedId && typeof p.completion_ms === "number"
+        );
+        if (!alreadyDone) {
+          const elapsedMs = attemptTimerRef.current.getElapsedMs();
+          try {
+            const saved = await markProblemCompletion(
+              currentSavedId,
+              elapsedMs
+            );
+            setProblems((prev) =>
+              prev.map((p) =>
+                p.id === saved.id
+                  ? { ...p, completion_ms: saved.completion_ms }
+                  : p
+              )
+            );
+          } catch {
+            /* completion persist is best-effort; run result still shown */
+          }
+        }
+      }
     } catch (err) {
       setRunStatus({
         message: t("status.runFailed", {
@@ -711,6 +743,7 @@ export default function App() {
               running={running}
               savedId={currentSavedId}
               editorSaveStatus={editorSaveStatus}
+              timerRef={attemptTimerRef}
               onCodeChange={setCode}
               onRun={() => void handleRun()}
               onOpenTestCases={() => {

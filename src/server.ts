@@ -9,6 +9,7 @@ import {
   getProblem,
   listProblems,
   saveProblem,
+  setProblemCompletion,
   updateProblem,
 } from "./problems-db.js";
 import { runTests } from "./runner.js";
@@ -251,6 +252,39 @@ app.delete("/api/problems/:id", async (req, res) => {
     console.error(err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Failed to delete problem",
+    });
+  }
+});
+
+app.patch("/api/problems/:id/completion", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid problem id" });
+      return;
+    }
+
+    const body = req.body as { completion_ms?: unknown };
+    const completionMs =
+      typeof body.completion_ms === "number"
+        ? body.completion_ms
+        : Number(body.completion_ms);
+    if (!Number.isFinite(completionMs) || completionMs < 0) {
+      res.status(400).json({ error: "completion_ms must be a non-negative number" });
+      return;
+    }
+
+    const saved = await setProblemCompletion(id, completionMs);
+    if (!saved) {
+      res.status(404).json({ error: "Problem not found" });
+      return;
+    }
+    res.json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error:
+        err instanceof Error ? err.message : "Failed to save completion",
     });
   }
 });

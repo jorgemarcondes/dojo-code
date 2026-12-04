@@ -10,7 +10,8 @@
   "nav.load": "Carregar",
   "nav.delete": "Excluir",
   "nav.empty": "Nenhum desafio salvo.",
-  "nav.testsMeta": "{count} teste{suffix} · {when}",
+  "nav.completedAria": "Concluído em {duration}",
+  "nav.completedTitle": "Concluído em {duration}",
 
   "header.tagline": "Treino local de desafios em TypeScript — sem execução remota.",
   "header.create": "Criar desafio",

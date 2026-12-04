@@ -1,8 +1,9 @@
 import type { Problem, RunResponse } from "@shared/types";
+import type { Ref } from "react";
 import { useI18n } from "../i18n/context";
 import type { Theme } from "../lib/theme";
 import { btnGhost, btnPrimary, btnSm, preBlock } from "../ui";
-import AttemptTimer from "./AttemptTimer";
+import AttemptTimer, { type AttemptTimerHandle } from "./AttemptTimer";
 import CodeEditor from "./CodeEditor";
 import ProblemPanel from "./ProblemPanel";
 import StatusMessage from "./StatusMessage";
@@ -19,12 +20,14 @@ type Props = {
   running: boolean;
   savedId: number | null;
   editorSaveStatus: EditorSaveStatus;
+  timerRef?: Ref<AttemptTimerHandle>;
   onCodeChange: (value: string) => void;
   onRun: () => void;
   onOpenTestCases: () => void;
   onOpenSettings: () => void;
 };
 
+/** Clear gear/cog (not a sun/rays icon). */
 function GearIcon() {
   return (
     <svg
@@ -32,14 +35,14 @@ function GearIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       className="h-4 w-4"
       aria-hidden="true"
     >
       <circle cx="12" cy="12" r="3" />
-      <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.998 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </svg>
   );
 }
@@ -54,6 +57,7 @@ export default function ChallengeWorkspace({
   running,
   savedId,
   editorSaveStatus,
+  timerRef,
   onCodeChange,
   onRun,
   onOpenTestCases,
@@ -81,7 +85,10 @@ export default function ChallengeWorkspace({
             {t("workspace.statement")}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
-            <AttemptTimer resetKey={savedId ?? problem.title} />
+            <AttemptTimer
+              ref={timerRef}
+              resetKey={savedId ?? problem.title}
+            />
             <button
               type="button"
               className={`${btnGhost} ${btnSm}`}
