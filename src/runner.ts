@@ -6,17 +6,28 @@ import type { Problem, RunResponse, TestCaseResult } from "./types.js";
 
 const TIMEOUT_MS = 3000;
 
+/** CSI / OSC / single-char ANSI escapes (e.g. chalk, util.inspect colors). */
+const ANSI_ESCAPE_RE =
+  /\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\)|[@-Z\\-_])|\u009B[[0-?]*[ -/]*[@-~]/g;
+
+/** Remove ANSI color/control sequences so UI diffs stay plain text. */
+export function stripAnsi(value: string): string {
+  return value.replace(ANSI_ESCAPE_RE, "");
+}
+
 /** Trim and collapse internal whitespace for stable stdout comparison. */
 export function normalizeOutput(value: string): string {
-  return value.trim().replace(/\s+/g, " ");
+  return stripAnsi(value).trim().replace(/\s+/g, " ");
 }
 
 export function makeDiff(expected: string, actual: string): string {
+  const cleanExpected = stripAnsi(expected);
+  const cleanActual = stripAnsi(actual);
   return [
     "--- expected",
-    expected.length ? expected : "(empty)",
+    cleanExpected.length ? cleanExpected : "(empty)",
     "+++ actual",
-    actual.length ? actual : "(empty)",
+    cleanActual.length ? cleanActual : "(empty)",
   ].join("\n");
 }
 
@@ -31,7 +42,13 @@ function runOnce(
       ["--import", "tsx", codePath],
       {
         stdio: ["pipe", "pipe", "pipe"],
-        env: { ...process.env, NODE_NO_WARNINGS: "1" },
+        env: {
+          ...process.env,
+          NODE_NO_WARNINGS: "1",
+          // Prevent chalk / util.inspect / libraries from coloring piped stdout.
+          FORCE_COLOR: "0",
+          NO_COLOR: "1",
+        },
       }
     );
 
@@ -52,28 +69,24 @@ function runOnce(
       stderr += chunk.toString("utf8");
     });
 
-    child.on("error", (err) => {
+    const finish = (exitCode: number | null, errMessage?: string) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       resolve({
-        stdout,
-        stderr: stderr || err.message,
+        stdout: stripAnsi(stdout),
+        stderr: stripAnsi(stderr || errMessage || ""),
         timedOut,
-        exitCode: null,
+        exitCode,
       });
+    };
+
+    child.on("error", (err) => {
+      finish(null, err.message);
     });
 
     child.on("close", (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({
-        stdout,
-        stderr,
-        timedOut,
-        exitCode: code,
-      });
+      finish(code);
     });
 
     child.stdin.write(input);
@@ -97,19 +110,22 @@ export async function runTests(
 
     for (let i = 0; i < problem.test_cases.length; i++) {
       const tc = problem.test_cases[i];
+      const input = stripAnsi(tc.input);
+      const expected = stripAnsi(tc.expected_output);
       const run = await runOnce(codePath, tc.input, TIMEOUT_MS);
+      const actual = run.stdout;
 
       if (run.timedOut) {
         failed += 1;
         results.push({
           index: i,
-          input: tc.input,
-          expected_output: tc.expected_output,
-          actual_output: run.stdout,
+          input,
+          expected_output: expected,
+          actual_output: actual,
           passed: false,
           timed_out: true,
           error: `Timeout after ${TIMEOUT_MS}ms`,
-          diff: makeDiff(tc.expected_output, run.stdout),
+          diff: makeDiff(expected, actual),
         });
         continue;
       }
@@ -118,28 +134,28 @@ export async function runTests(
         failed += 1;
         results.push({
           index: i,
-          input: tc.input,
-          expected_output: tc.expected_output,
-          actual_output: run.stdout,
+          input,
+          expected_output: expected,
+          actual_output: actual,
           passed: false,
           timed_out: false,
           error: run.stderr.trim() || `Process exited with code ${run.exitCode}`,
-          diff: makeDiff(tc.expected_output, run.stdout),
+          diff: makeDiff(expected, actual),
         });
         continue;
       }
 
-      const expectedNorm = normalizeOutput(tc.expected_output);
-      const actualNorm = normalizeOutput(run.stdout);
+      const expectedNorm = normalizeOutput(expected);
+      const actualNorm = normalizeOutput(actual);
       const ok = expectedNorm === actualNorm;
 
       if (ok) {
         passed += 1;
         results.push({
           index: i,
-          input: tc.input,
-          expected_output: tc.expected_output,
-          actual_output: run.stdout,
+          input,
+          expected_output: expected,
+          actual_output: actual,
           passed: true,
           timed_out: false,
         });
@@ -147,12 +163,12 @@ export async function runTests(
         failed += 1;
         results.push({
           index: i,
-          input: tc.input,
-          expected_output: tc.expected_output,
-          actual_output: run.stdout,
+          input,
+          expected_output: expected,
+          actual_output: actual,
           passed: false,
           timed_out: false,
-          diff: makeDiff(tc.expected_output, run.stdout),
+          diff: makeDiff(expected, actual),
         });
       }
     }
