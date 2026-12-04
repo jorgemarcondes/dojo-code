@@ -13,84 +13,109 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <div class="page">
-      <header class="header">
-        <h1 class="brand">dojo-code</h1>
-        <p class="tagline">
-          Treino local de problemas em TypeScript — sem execução remota.
+    <div class="layout">
+      <aside class="sidebar" aria-labelledby="history-title">
+        <div class="sidebar-header">
+          <h2 id="history-title">Histórico</h2>
+          <button
+            type="button"
+            id="btn-refresh-history"
+            class="btn ghost btn-sm"
+            title="Atualizar lista"
+          >
+            Atualizar
+          </button>
+        </div>
+        <p class="sidebar-hint">
+          Salve problemas renderizados para revisitar depois.
         </p>
-      </header>
+        <ul id="history-list" class="history-list" aria-live="polite"></ul>
+        <p id="history-empty" class="history-empty">Nenhum problema salvo.</p>
+        <p id="history-status" class="status" role="status"></p>
+      </aside>
 
-      <section class="panel" aria-labelledby="ingest-title">
-        <h2 id="ingest-title">1. Gerar / colar problema</h2>
-        <label class="field-label" for="statement">Enunciado do problema</label>
-        <textarea
-          id="statement"
-          rows="6"
-          placeholder="Cole aqui o enunciado. Depois use Gerar JSON para copiar o prompt e pedir o JSON a um AI externo."
-        ></textarea>
-        <div class="actions">
-          <button type="button" id="btn-generate" class="btn primary">
-            Gerar JSON
-          </button>
-          <button type="button" id="btn-load-example" class="btn ghost">
-            Carregar exemplo Two Sum
-          </button>
-        </div>
-        <p id="generate-status" class="status" role="status"></p>
+      <div class="page">
+        <header class="header">
+          <h1 class="brand">dojo-code</h1>
+          <p class="tagline">
+            Treino local de problemas em TypeScript — sem execução remota.
+          </p>
+        </header>
 
-        <label class="field-label" for="json-input">JSON do problema (resposta do AI)</label>
-        <textarea
-          id="json-input"
-          rows="10"
-          placeholder='Cole o JSON gerado aqui e clique em "Renderizar problema".'
-        ></textarea>
-        <div class="actions">
-          <button type="button" id="btn-render" class="btn primary">
-            Renderizar problema
-          </button>
-        </div>
-        <p id="render-status" class="status" role="status"></p>
-      </section>
+        <section class="panel" aria-labelledby="ingest-title">
+          <h2 id="ingest-title">1. Gerar / colar problema</h2>
+          <label class="field-label" for="statement">Enunciado do problema</label>
+          <textarea
+            id="statement"
+            rows="6"
+            placeholder="Cole aqui o enunciado. Depois use Gerar JSON para copiar o prompt e pedir o JSON a um AI externo."
+          ></textarea>
+          <div class="actions">
+            <button type="button" id="btn-generate" class="btn primary">
+              Gerar JSON
+            </button>
+            <button type="button" id="btn-load-example" class="btn ghost">
+              Carregar exemplo Two Sum
+            </button>
+          </div>
+          <p id="generate-status" class="status" role="status"></p>
 
-      <section class="panel problem-panel hidden" id="problem-panel" aria-labelledby="problem-title">
-        <div class="problem-meta">
-          <h2 id="problem-title"></h2>
-          <span id="problem-difficulty" class="badge"></span>
-        </div>
-        <article id="problem-description" class="markdown"></article>
+          <label class="field-label" for="json-input">JSON do problema (resposta do AI)</label>
+          <textarea
+            id="json-input"
+            rows="10"
+            placeholder='Cole o JSON gerado aqui e clique em "Renderizar problema".'
+          ></textarea>
+          <div class="actions">
+            <button type="button" id="btn-render" class="btn primary">
+              Renderizar problema
+            </button>
+            <button type="button" id="btn-save" class="btn ghost" disabled>
+              Salvar no histórico
+            </button>
+          </div>
+          <p id="render-status" class="status" role="status"></p>
+        </section>
 
-        <h3>Constraints</h3>
-        <ul id="problem-constraints"></ul>
+        <section class="panel problem-panel hidden" id="problem-panel" aria-labelledby="problem-title">
+          <div class="problem-meta">
+            <h2 id="problem-title"></h2>
+            <span id="problem-difficulty" class="badge"></span>
+          </div>
+          <article id="problem-description" class="markdown"></article>
 
-        <h3>Exemplos</h3>
-        <div id="problem-examples"></div>
+          <h3>Constraints</h3>
+          <ul id="problem-constraints"></ul>
 
-        <p id="problem-notes" class="notes hidden"></p>
-        <p class="signature">
-          Assinatura sugerida: <code id="problem-signature"></code>
-        </p>
-      </section>
+          <h3>Exemplos</h3>
+          <div id="problem-examples"></div>
 
-      <section class="panel editor-panel hidden" id="editor-panel" aria-labelledby="editor-title">
-        <h2 id="editor-title">2. Solução TypeScript</h2>
-        <label class="field-label" for="code-editor">Código (lê stdin, escreve stdout)</label>
-        <textarea id="code-editor" rows="18" spellcheck="false"></textarea>
-        <div class="actions">
-          <button type="button" id="btn-run" class="btn primary">
-            Rodar testes
-          </button>
-        </div>
-        <p id="run-status" class="status" role="status"></p>
-        <div id="results" class="results"></div>
-      </section>
+          <p id="problem-notes" class="notes hidden"></p>
+          <p class="signature">
+            Assinatura sugerida: <code id="problem-signature"></code>
+          </p>
+        </section>
 
-      <footer class="footer">
-        <p>
-          100% local via <code>child_process</code>. Você é responsável pelo
-          conteúdo gerado por AI externo.
-        </p>
-      </footer>
+        <section class="panel editor-panel hidden" id="editor-panel" aria-labelledby="editor-title">
+          <h2 id="editor-title">2. Solução TypeScript</h2>
+          <label class="field-label" for="code-editor">Código (lê stdin, escreve stdout)</label>
+          <textarea id="code-editor" rows="18" spellcheck="false"></textarea>
+          <div class="actions">
+            <button type="button" id="btn-run" class="btn primary">
+              Rodar testes
+            </button>
+          </div>
+          <p id="run-status" class="status" role="status"></p>
+          <div id="results" class="results"></div>
+        </section>
+
+        <footer class="footer">
+          <p>
+            100% local via <code>child_process</code>. Você é responsável pelo
+            conteúdo gerado por AI externo.
+          </p>
+        </footer>
+      </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="/app.js" defer></script>
