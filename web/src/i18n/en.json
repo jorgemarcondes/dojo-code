@@ -34,6 +34,15 @@
   "library.empty": "No saved challenges yet. Use Create challenge to get started.",
   "library.summary": "{challenges} challenge{chSuffix} · {tests} test case{tSuffix}. Select an item in the sidebar to load.",
 
+  "modal.createTitle": "Create challenge",
+  "modal.close": "Close",
+
+  "workspace.statementPane": "Challenge statement",
+  "workspace.editorPane": "Code editor",
+  "workspace.statement": "Statement",
+  "workspace.code": "Code",
+  "workspace.addTestCases": "Add test cases",
+
   "ingest.title": "1. Generate / paste challenge",
   "ingest.statementLabel": "Challenge statement",
   "ingest.statementPlaceholder": "Paste the statement here. Then use Generate JSON to copy the prompt and ask an external AI for JSON.",
@@ -42,8 +51,8 @@
   "ingest.jsonPlaceholder": "Paste the generated JSON here and click \"Save challenge\".",
   "ingest.save": "Save challenge",
 
-  "tests.title": "1b. Generate test cases",
-  "tests.hint": "Use the statement above or a saved challenge as context. The prompt asks the external AI for test_cases JSON only. Use this flow to add more cases after saving.",
+  "tests.title": "Generate test cases",
+  "tests.hint": "Uses the open challenge as context. The prompt asks the external AI for test_cases JSON only.",
   "tests.generate": "Generate test cases",
   "tests.jsonLabel": "Test cases JSON (AI response)",
   "tests.jsonPlaceholder": "Paste { \"test_cases\": [ { \"input\": \"...\", \"expected_output\": \"...\" } ] } and click \"Apply test cases\".",

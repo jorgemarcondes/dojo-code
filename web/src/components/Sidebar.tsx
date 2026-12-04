@@ -4,7 +4,7 @@ import { formatTimestamp } from "../lib/format";
 import { btnDanger, btnGhost, btnSm } from "../ui";
 import StatusMessage from "./StatusMessage";
 
-export type AppView = "dashboard" | "library" | "create";
+export type AppView = "dashboard" | "library" | "workspace";
 
 type Props = {
   view: AppView;
@@ -36,7 +36,8 @@ export default function Sidebar({
 }: Props) {
   const { t, locale } = useI18n();
   const empty = problems.length === 0;
-  const showLibrary = view === "library";
+  const libraryActive = view === "library" || view === "workspace";
+  const showLibrary = libraryActive;
 
   return (
     <aside
@@ -58,8 +59,8 @@ export default function Sidebar({
           <li>
             <button
               type="button"
-              className={`${navItem} ${view === "library" ? navActive : navIdle}`}
-              aria-current={view === "library" ? "page" : undefined}
+              className={`${navItem} ${libraryActive ? navActive : navIdle}`}
+              aria-current={libraryActive ? "page" : undefined}
               onClick={() => onNavigate("library")}
             >
               {t("nav.library")}

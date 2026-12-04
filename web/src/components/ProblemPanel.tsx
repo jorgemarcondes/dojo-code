@@ -5,6 +5,8 @@ import { panel, preBlock } from "../ui";
 
 type Props = {
   problem: Problem;
+  /** When true, omit outer panel chrome (used inside split workspace). */
+  embedded?: boolean;
 };
 
 function badgeClass(difficulty: string): string {
@@ -24,13 +26,14 @@ function badgeClass(difficulty: string): string {
   }
 }
 
-export default function ProblemPanel({ problem }: Props) {
+export default function ProblemPanel({ problem, embedded = false }: Props) {
   const { t } = useI18n();
   const testCases = problem.test_cases || [];
   const n = testCases.length;
+  const shell = embedded ? "m-0" : panel;
 
   return (
-    <section className={panel} aria-labelledby="problem-title">
+    <section className={shell} aria-labelledby="problem-title">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2
           id="problem-title"

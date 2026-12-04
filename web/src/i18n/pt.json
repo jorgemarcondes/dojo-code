@@ -34,6 +34,15 @@
   "library.empty": "Nenhum desafio salvo ainda. Use Criar desafio para começar.",
   "library.summary": "{challenges} desafio{chSuffix} · {tests} caso{tSuffix} de teste. Selecione um item na barra lateral para carregar.",
 
+  "modal.createTitle": "Criar desafio",
+  "modal.close": "Fechar",
+
+  "workspace.statementPane": "Enunciado do desafio",
+  "workspace.editorPane": "Editor de código",
+  "workspace.statement": "Enunciado",
+  "workspace.code": "Código",
+  "workspace.addTestCases": "Adicionar casos de teste",
+
   "ingest.title": "1. Gerar / colar desafio",
   "ingest.statementLabel": "Enunciado do desafio",
   "ingest.statementPlaceholder": "Cole aqui o enunciado. Depois use Gerar JSON para copiar o prompt e pedir o JSON a um AI externo.",
@@ -42,8 +51,8 @@
   "ingest.jsonPlaceholder": "Cole o JSON gerado aqui e clique em \"Salvar desafio\".",
   "ingest.save": "Salvar desafio",
 
-  "tests.title": "1b. Gerar casos de teste",
-  "tests.hint": "Use o enunciado acima ou o desafio já salvo como contexto. O prompt pede ao AI externo apenas test_cases em JSON válido. Use este fluxo para gerar mais casos depois de salvar.",
+  "tests.title": "Gerar casos de teste",
+  "tests.hint": "Usa o desafio aberto como contexto. O prompt pede ao AI externo apenas test_cases em JSON válido.",
   "tests.generate": "Gerar casos de teste",
   "tests.jsonLabel": "JSON de casos de teste (resposta do AI)",
   "tests.jsonPlaceholder": "Cole { \"test_cases\": [ { \"input\": \"...\", \"expected_output\": \"...\" } ] } e clique em \"Aplicar casos de teste\".",
