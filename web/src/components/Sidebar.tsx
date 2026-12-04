@@ -1,5 +1,6 @@
+import { useMemo, useState, type DragEvent } from "react";
 import { NavLink } from "react-router-dom";
-import type { SavedProblemSummary } from "../api/client";
+import type { Folder, SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { formatElapsed } from "../lib/format";
 import { btnGhost, btnSm } from "../ui";
@@ -11,9 +12,13 @@ type Props = {
   view: AppView;
   activeChallengeId: number | null;
   problems: SavedProblemSummary[];
+  folders: Folder[];
   status: string;
   statusKind: "ok" | "error" | null;
   onRefresh: () => void;
+  onCreateFolder: () => void;
+  onDeleteFolder: (folderId: number) => void;
+  onMoveProblem: (problemId: number, folderId: number | null) => void;
 };
 
 const navItem =
@@ -22,6 +27,8 @@ const navActive =
   "bg-dojo-accent/15 text-slate-900 dark:bg-[#14352c] dark:text-[#e7ecf2]";
 const navIdle =
   "text-slate-600 hover:bg-slate-200/70 dark:text-[#9aa8b8] dark:hover:bg-[#1a222c]";
+
+const PROBLEM_DRAG_TYPE = "application/x-dojo-problem-id";
 
 function CheckIcon() {
   return (
@@ -41,18 +48,225 @@ function CheckIcon() {
   );
 }
 
+function FolderPlusIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-3.5 w-3.5"
+      aria-hidden="true"
+    >
+      <path d="M2.5 4.5h4l1.2 1.5H13.5v6.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" />
+      <path d="M8 8v4M6 10h4" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-90" : ""}`}
+      aria-hidden="true"
+    >
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-3 w-3"
+      aria-hidden="true"
+    >
+      <path d="M3 4.5h10M6 4.5V3.5h4v1M5 4.5l.5 8h5l.5-8" />
+    </svg>
+  );
+}
+
+function problemFolderId(item: SavedProblemSummary): number | null {
+  return typeof item.folder_id === "number" &&
+    Number.isInteger(item.folder_id) &&
+    item.folder_id > 0
+    ? item.folder_id
+    : null;
+}
+
+function ChallengeItem({
+  item,
+  selected,
+  onDragStart,
+}: {
+  item: SavedProblemSummary;
+  selected: boolean;
+  onDragStart: (event: DragEvent, problemId: number) => void;
+}) {
+  const { t } = useI18n();
+  const completionMs =
+    typeof item.completion_ms === "number" && Number.isFinite(item.completion_ms)
+      ? item.completion_ms
+      : null;
+  const duration = completionMs != null ? formatElapsed(completionMs) : null;
+
+  return (
+    <li
+      className={`rounded-md border p-2.5 transition ${
+        selected
+          ? "border-dojo-accent bg-dojo-accent/10 dark:border-dojo-accent/70 dark:bg-[#14352c]"
+          : "border-slate-200 bg-white hover:border-dojo-accent/50 dark:border-[#2a3441] dark:bg-[#0c1015] dark:hover:border-dojo-accent/40"
+      }`}
+      data-id={String(item.id)}
+      draggable
+      onDragStart={(event) => onDragStart(event, item.id)}
+      aria-current={selected ? "page" : undefined}
+    >
+      <NavLink
+        to={`/challenges/${item.id}`}
+        className="m-0 block w-full cursor-pointer border-0 bg-transparent p-0 text-left no-underline"
+      >
+        <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
+          {item.title}
+        </p>
+        {duration != null ? (
+          <p
+            className="m-0 mt-1 flex items-center gap-1.5 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]"
+            title={t("nav.completedTitle", { duration })}
+            aria-label={t("nav.completedAria", { duration })}
+          >
+            <CheckIcon />
+            <span className="font-mono tabular-nums">{duration}</span>
+          </p>
+        ) : null}
+      </NavLink>
+    </li>
+  );
+}
+
 export default function Sidebar({
   view,
   activeChallengeId,
   problems,
+  folders,
   status,
   statusKind,
   onRefresh,
+  onCreateFolder,
+  onDeleteFolder,
+  onMoveProblem,
 }: Props) {
   const { t } = useI18n();
-  const empty = problems.length === 0;
+  const empty = problems.length === 0 && folders.length === 0;
   const libraryActive = view === "library" || view === "workspace";
   const showLibrary = libraryActive;
+
+  const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
+  const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
+
+  const folderIdSet = useMemo(
+    () => new Set(folders.map((f) => f.id)),
+    [folders]
+  );
+
+  const rootProblems = useMemo(
+    () =>
+      problems.filter((p) => {
+        const folderId = problemFolderId(p);
+        return folderId == null || !folderIdSet.has(folderId);
+      }),
+    [problems, folderIdSet]
+  );
+
+  const problemsByFolder = useMemo(() => {
+    const map = new Map<number, SavedProblemSummary[]>();
+    for (const folder of folders) {
+      map.set(folder.id, []);
+    }
+    for (const problem of problems) {
+      const folderId = problemFolderId(problem);
+      if (folderId == null) continue;
+      const list = map.get(folderId);
+      if (list) list.push(problem);
+    }
+    return map;
+  }, [folders, problems]);
+
+  function isFolderOpen(folderId: number): boolean {
+    return collapsed[folderId] !== true;
+  }
+
+  function toggleFolder(folderId: number) {
+    setCollapsed((prev) => ({
+      ...prev,
+      [folderId]: !prev[folderId],
+    }));
+  }
+
+  function handleProblemDragStart(event: DragEvent, problemId: number) {
+    event.dataTransfer.setData(PROBLEM_DRAG_TYPE, String(problemId));
+    event.dataTransfer.setData("text/plain", String(problemId));
+    event.dataTransfer.effectAllowed = "move";
+  }
+
+  function readDraggedProblemId(event: DragEvent): number | null {
+    const raw =
+      event.dataTransfer.getData(PROBLEM_DRAG_TYPE) ||
+      event.dataTransfer.getData("text/plain");
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }
+
+  function allowDrop(event: DragEvent, targetKey: string) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dragOverTarget !== targetKey) {
+      setDragOverTarget(targetKey);
+    }
+  }
+
+  function clearDropTarget() {
+    setDragOverTarget(null);
+  }
+
+  function handleDropOnFolder(event: DragEvent, folderId: number) {
+    event.preventDefault();
+    clearDropTarget();
+    const problemId = readDraggedProblemId(event);
+    if (problemId == null) return;
+    const current = problems.find((p) => p.id === problemId);
+    if (!current || problemFolderId(current) === folderId) return;
+    onMoveProblem(problemId, folderId);
+  }
+
+  function handleDropOnRoot(event: DragEvent) {
+    event.preventDefault();
+    clearDropTarget();
+    const problemId = readDraggedProblemId(event);
+    if (problemId == null) return;
+    const current = problems.find((p) => p.id === problemId);
+    if (!current || problemFolderId(current) == null) return;
+    onMoveProblem(problemId, null);
+  }
+
+  const rootDropActive = dragOverTarget === "root";
 
   return (
     <aside
@@ -95,62 +309,147 @@ export default function Sidebar({
             >
               {t("nav.savedTitle")}
             </h2>
-            <button
-              type="button"
-              className={`${btnGhost} ${btnSm}`}
-              title={t("nav.refreshTitle")}
-              onClick={onRefresh}
-            >
-              {t("nav.refresh")}
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                className={`${btnGhost} ${btnSm} !px-2`}
+                title={t("nav.newFolderTitle")}
+                aria-label={t("nav.newFolderTitle")}
+                onClick={onCreateFolder}
+              >
+                <FolderPlusIcon />
+              </button>
+              <button
+                type="button"
+                className={`${btnGhost} ${btnSm}`}
+                title={t("nav.refreshTitle")}
+                onClick={onRefresh}
+              >
+                {t("nav.refresh")}
+              </button>
+            </div>
           </div>
           <p className="mb-4 mt-0 text-[0.8rem] text-slate-500 dark:text-[#9aa8b8]">
             {t("nav.savedHint")}
           </p>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-live="polite">
-            {problems.map((item) => {
-              const completionMs =
-                typeof item.completion_ms === "number" &&
-                Number.isFinite(item.completion_ms)
-                  ? item.completion_ms
-                  : null;
-              const duration =
-                completionMs != null ? formatElapsed(completionMs) : null;
-              const selected = activeChallengeId === item.id;
+
+          <div className="flex flex-col gap-3">
+            {folders.map((folder) => {
+              const open = isFolderOpen(folder.id);
+              const folderProblems = problemsByFolder.get(folder.id) ?? [];
+              const dropKey = `folder:${folder.id}`;
+              const dropActive = dragOverTarget === dropKey;
 
               return (
-                <li
-                  key={item.id}
-                  className={`rounded-md border p-2.5 transition ${
-                    selected
-                      ? "border-dojo-accent bg-dojo-accent/10 dark:border-dojo-accent/70 dark:bg-[#14352c]"
-                      : "border-slate-200 bg-white hover:border-dojo-accent/50 dark:border-[#2a3441] dark:bg-[#0c1015] dark:hover:border-dojo-accent/40"
+                <div
+                  key={folder.id}
+                  className={`rounded-md border transition ${
+                    dropActive
+                      ? "border-dojo-accent bg-dojo-accent/10 dark:border-dojo-accent/70 dark:bg-[#14352c]/50"
+                      : "border-slate-200 dark:border-[#2a3441]"
                   }`}
-                  data-id={String(item.id)}
-                  aria-current={selected ? "page" : undefined}
+                  onDragOver={(event) => allowDrop(event, dropKey)}
+                  onDragLeave={(event) => {
+                    if (
+                      event.currentTarget.contains(event.relatedTarget as Node)
+                    ) {
+                      return;
+                    }
+                    if (dragOverTarget === dropKey) clearDropTarget();
+                  }}
+                  onDrop={(event) => handleDropOnFolder(event, folder.id)}
+                  aria-label={t("nav.dropOnFolder")}
                 >
-                  <NavLink
-                    to={`/challenges/${item.id}`}
-                    className="m-0 block w-full cursor-pointer border-0 bg-transparent p-0 text-left no-underline"
-                  >
-                    <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
-                      {item.title}
-                    </p>
-                    {duration != null ? (
-                      <p
-                        className="m-0 mt-1 flex items-center gap-1.5 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]"
-                        title={t("nav.completedTitle", { duration })}
-                        aria-label={t("nav.completedAria", { duration })}
-                      >
-                        <CheckIcon />
-                        <span className="font-mono tabular-nums">{duration}</span>
-                      </p>
-                    ) : null}
-                  </NavLink>
-                </li>
+                  <div className="flex items-center gap-1 px-1.5 py-1.5">
+                    <button
+                      type="button"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-200/70 dark:text-[#9aa8b8] dark:hover:bg-[#1a222c]"
+                      title={
+                        open ? t("nav.collapseFolder") : t("nav.expandFolder")
+                      }
+                      aria-expanded={open}
+                      aria-label={
+                        open ? t("nav.collapseFolder") : t("nav.expandFolder")
+                      }
+                      onClick={() => toggleFolder(folder.id)}
+                    >
+                      <ChevronIcon open={open} />
+                    </button>
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left text-[0.85rem] font-semibold text-slate-800 hover:bg-slate-200/50 dark:text-[#e7ecf2] dark:hover:bg-[#1a222c]"
+                      onClick={() => toggleFolder(folder.id)}
+                    >
+                      {folder.name}
+                      <span className="ml-1.5 font-normal text-slate-400 dark:text-[#6b7785]">
+                        ({folderProblems.length})
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-dojo-danger dark:text-[#6b7785] dark:hover:bg-[#1a222c] dark:hover:text-dojo-danger"
+                      title={t("nav.deleteFolder")}
+                      aria-label={t("nav.deleteFolder")}
+                      onClick={() => onDeleteFolder(folder.id)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                  {open ? (
+                    <ul className="m-0 flex list-none flex-col gap-2 px-2 pb-2 pt-0">
+                      {folderProblems.map((item) => (
+                        <ChallengeItem
+                          key={item.id}
+                          item={item}
+                          selected={activeChallengeId === item.id}
+                          onDragStart={handleProblemDragStart}
+                        />
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               );
             })}
-          </ul>
+
+            <div
+              className={`rounded-md transition ${
+                rootDropActive
+                  ? "border border-dashed border-dojo-accent bg-dojo-accent/10 p-1 dark:border-dojo-accent/70 dark:bg-[#14352c]/50"
+                  : folders.length > 0
+                    ? "border border-transparent p-0"
+                    : ""
+              }`}
+              onDragOver={(event) => allowDrop(event, "root")}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node)) {
+                  return;
+                }
+                if (dragOverTarget === "root") clearDropTarget();
+              }}
+              onDrop={handleDropOnRoot}
+              aria-label={t("nav.dropOnRoot")}
+            >
+              {folders.length > 0 && rootProblems.length > 0 ? (
+                <p className="mb-2 mt-0 px-0.5 text-[0.72rem] font-medium uppercase tracking-wide text-slate-400 dark:text-[#6b7785]">
+                  {t("nav.rootLabel")}
+                </p>
+              ) : null}
+              <ul
+                className="m-0 flex list-none flex-col gap-2 p-0"
+                aria-live="polite"
+              >
+                {rootProblems.map((item) => (
+                  <ChallengeItem
+                    key={item.id}
+                    item={item}
+                    selected={activeChallengeId === item.id}
+                    onDragStart={handleProblemDragStart}
+                  />
+                ))}
+              </ul>
+            </div>
+          </div>
+
           {empty ? (
             <p className="mt-2 text-[0.85rem] text-slate-500 dark:text-[#9aa8b8]">
               {t("nav.empty")}

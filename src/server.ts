@@ -5,11 +5,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DB_PATH,
+  createFolder,
+  deleteFolder,
   deleteProblem,
   getProblem,
+  listFolders,
   listProblems,
   saveProblem,
   setProblemCompletion,
+  setProblemFolder,
+  updateFolder,
   updateProblem,
 } from "./problems-db.js";
 import { runTests } from "./runner.js";
@@ -115,6 +120,84 @@ app.post("/api/run", async (req, res) => {
   }
 });
 
+app.get("/api/folders", async (_req, res) => {
+  try {
+    const folders = await listFolders();
+    res.json({ folders });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to list folders",
+    });
+  }
+});
+
+app.post("/api/folders", async (req, res) => {
+  try {
+    const body = req.body as { name?: unknown };
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!name) {
+      res.status(400).json({ error: "name is required" });
+      return;
+    }
+    const folder = await createFolder(name);
+    res.status(201).json(folder);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to create folder",
+    });
+  }
+});
+
+app.put("/api/folders/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid folder id" });
+      return;
+    }
+    const body = req.body as { name?: unknown };
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!name) {
+      res.status(400).json({ error: "name is required" });
+      return;
+    }
+    const folder = await updateFolder(id, name);
+    if (!folder) {
+      res.status(404).json({ error: "Folder not found" });
+      return;
+    }
+    res.json(folder);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to update folder",
+    });
+  }
+});
+
+app.delete("/api/folders/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid folder id" });
+      return;
+    }
+    const deleted = await deleteFolder(id);
+    if (!deleted) {
+      res.status(404).json({ error: "Folder not found" });
+      return;
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to delete folder",
+    });
+  }
+});
+
 app.get("/api/problems", async (_req, res) => {
   try {
     const problems = await listProblems();
@@ -123,6 +206,41 @@ app.get("/api/problems", async (_req, res) => {
     console.error(err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Failed to list problems",
+    });
+  }
+});
+
+app.patch("/api/problems/:id/folder", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid problem id" });
+      return;
+    }
+
+    const body = req.body as { folder_id?: unknown };
+    let folderId: number | null = null;
+    if (body.folder_id === null || body.folder_id === undefined) {
+      folderId = null;
+    } else {
+      const n = Number(body.folder_id);
+      if (!Number.isInteger(n) || n < 1) {
+        res.status(400).json({ error: "folder_id must be a positive integer or null" });
+        return;
+      }
+      folderId = n;
+    }
+
+    const saved = await setProblemFolder(id, folderId);
+    if (!saved) {
+      res.status(404).json({ error: "Problem or folder not found" });
+      return;
+    }
+    res.json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to move problem",
     });
   }
 });

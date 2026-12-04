@@ -7,6 +7,15 @@ export type SavedProblemSummary = {
   test_case_count?: number;
   /** Elapsed attempt time in ms when first all-green; null/undefined if not completed. */
   completion_ms?: number | null;
+  /** Folder id, or null/undefined when at library root. */
+  folder_id?: number | null;
+};
+
+export type Folder = {
+  id: number;
+  name: string;
+  created_at: string;
+  sort_order: number;
 };
 
 export type SavedProblem = SavedProblemSummary & {
@@ -41,6 +50,48 @@ export async function copyPromptWithContext(
   await navigator.clipboard.writeText(prompt);
 }
 
+export async function listFolders(): Promise<Folder[]> {
+  const res = await fetch("/api/folders");
+  const data = (await res.json()) as {
+    folders?: Folder[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return Array.isArray(data.folders) ? data.folders : [];
+}
+
+export async function createFolder(name: string): Promise<Folder> {
+  const res = await fetch("/api/folders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const data = (await res.json()) as Folder & { error?: string };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function updateFolder(
+  id: number,
+  name: string
+): Promise<Folder> {
+  const res = await fetch(`/api/folders/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const data = (await res.json()) as Folder & { error?: string };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function deleteFolder(id: number): Promise<void> {
+  const res = await fetch(`/api/folders/${id}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 204) {
+    throw new Error(await readError(res));
+  }
+}
+
 export async function listProblems(): Promise<SavedProblemSummary[]> {
   const res = await fetch("/api/problems");
   const data = (await res.json()) as {
@@ -49,6 +100,20 @@ export async function listProblems(): Promise<SavedProblemSummary[]> {
   };
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return Array.isArray(data.problems) ? data.problems : [];
+}
+
+export async function moveProblemToFolder(
+  id: number,
+  folderId: number | null
+): Promise<SavedProblemSummary> {
+  const res = await fetch(`/api/problems/${id}/folder`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ folder_id: folderId }),
+  });
+  const data = (await res.json()) as SavedProblemSummary & { error?: string };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
 }
 
 export async function getProblem(id: number): Promise<SavedProblem> {

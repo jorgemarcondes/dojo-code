@@ -3,13 +3,18 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import type { Problem, RunResponse } from "@shared/types";
 import {
   copyPromptWithContext,
+  createFolder,
   createProblem,
+  deleteFolder,
   deleteProblem,
   getProblem,
+  listFolders,
   listProblems,
   markProblemCompletion,
+  moveProblemToFolder,
   runTests,
   updateProblem,
+  type Folder,
   type SavedProblemSummary,
 } from "./api/client";
 import type { AttemptTimerHandle } from "./components/AttemptTimer";
@@ -94,6 +99,7 @@ export default function App() {
   const [currentSavedId, setCurrentSavedId] = useState<number | null>(null);
 
   const [problems, setProblems] = useState<SavedProblemSummary[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [historyStatus, setHistoryStatus] = useState<StatusState>(emptyStatus);
   const [generateStatus, setGenerateStatus] =
     useState<StatusState>(emptyStatus);
@@ -135,8 +141,12 @@ export default function App() {
   const refreshHistory = useCallback(async () => {
     setHistoryStatus({ message: t("status.loadingLibrary"), kind: null });
     try {
-      const list = await listProblems();
+      const [list, folderList] = await Promise.all([
+        listProblems(),
+        listFolders(),
+      ]);
       setProblems(list);
+      setFolders(folderList);
       setHistoryStatus(emptyStatus);
     } catch (err) {
       setHistoryStatus({
@@ -147,6 +157,64 @@ export default function App() {
       });
     }
   }, [t]);
+
+  async function handleCreateFolder() {
+    const defaultName = t("nav.folderDefaultName");
+    const name = window.prompt(t("nav.folderNamePrompt"), defaultName);
+    if (name == null) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    try {
+      await createFolder(trimmed);
+      await refreshHistory();
+      setHistoryStatus({ message: t("status.folderCreated"), kind: "ok" });
+    } catch (err) {
+      setHistoryStatus({
+        message: t("status.folderCreateFailed", {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+        kind: "error",
+      });
+    }
+  }
+
+  async function handleDeleteFolder(folderId: number) {
+    if (!window.confirm(t("nav.confirmDeleteFolder"))) return;
+    try {
+      await deleteFolder(folderId);
+      await refreshHistory();
+      setHistoryStatus({ message: t("status.folderDeleted"), kind: "ok" });
+    } catch (err) {
+      setHistoryStatus({
+        message: t("status.folderDeleteFailed", {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+        kind: "error",
+      });
+    }
+  }
+
+  async function handleMoveProblem(
+    problemId: number,
+    folderId: number | null
+  ) {
+    try {
+      const saved = await moveProblemToFolder(problemId, folderId);
+      setProblems((prev) =>
+        prev.map((p) =>
+          p.id === saved.id ? { ...p, folder_id: saved.folder_id ?? null } : p
+        )
+      );
+      setHistoryStatus({ message: t("status.challengeMoved"), kind: "ok" });
+    } catch (err) {
+      setHistoryStatus({
+        message: t("status.challengeMoveFailed", {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+        kind: "error",
+      });
+    }
+  }
 
   useEffect(() => {
     void refreshHistory();
@@ -669,9 +737,15 @@ export default function App() {
           view={view}
           activeChallengeId={routeChallengeId}
           problems={problems}
+          folders={folders}
           status={historyStatus.message}
           statusKind={historyStatus.kind}
           onRefresh={() => void refreshHistory()}
+          onCreateFolder={() => void handleCreateFolder()}
+          onDeleteFolder={(folderId) => void handleDeleteFolder(folderId)}
+          onMoveProblem={(problemId, folderId) =>
+            void handleMoveProblem(problemId, folderId)
+          }
         />
 
         <div
