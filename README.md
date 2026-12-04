@@ -35,18 +35,13 @@ Then open [http://localhost:3000](http://localhost:3000) (or whatever `PORT` you
 
 ## Workflow
 
-1. Click **Criar desafio** (header) to open the creation flow.
-2. Paste a desafio statement in the UI.
-3. Click **Gerar JSON** — copies `prompts/generate-problem.md` (plus your statement) to the clipboard.
-4. Paste that prompt into an external AI and ask for JSON only.
-5. Paste the AI JSON into the UI and click **Salvar desafio** — persists to the local library. If `test_cases` is empty, up to three cases are taken from the desafio’s own `examples` field (no bundled sample / placeholders).
-6. (Optional, later) Click **Gerar casos de teste** — copies `prompts/generate-test-cases.md` plus the current desafio/statement. Paste the AI `test_cases` JSON and click **Aplicar casos de teste** to attach more cases (updates a saved library row via `PUT`, or asks to save if none yet).
-7. Edit the TypeScript starter (stdin → stdout).
-8. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
+1. Click **Criar desafio** (header) to open the **create modal** (statement → Gerar JSON → paste JSON → Salvar desafio).
+2. On save, the desafio is added to **Minha biblioteca** (sidebar). If `test_cases` is empty, up to three cases come from the desafio’s own `examples` field (no bundled sample).
+3. **Carregar** a desafio → LeetCode-style split view: scrollable statement (left) + CodeMirror TypeScript editor (right). No generate/save controls on this screen.
+4. In the workspace, **Adicionar casos de teste** opens the existing generate/apply test-cases flow (modal). Paste AI `test_cases` JSON and apply (updates via `PUT` when already saved).
+5. Click **Rodar testes** — local Express runs each case via `child_process` (3s timeout).
 
-**Dashboard** (sidebar) shows placeholder counts for saved desafios and test cases. **Minha biblioteca** lists saved desafios (with test-case counts); **Carregar** / **Excluir** manage entries.
-
-Use the top-right **profile** menu for theme (class-based dark mode, `sessionStorage`) and language **EN** (default) / **PT** (`sessionStorage`).
+**Dashboard** shows challenge/test-case counts. Use the top-right **profile** menu for theme (`sessionStorage`) and language **EN** / **PT** (`sessionStorage`).
 
 ## Biblioteca de desafios
 

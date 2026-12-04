@@ -10,13 +10,12 @@ import {
   updateProblem,
   type SavedProblemSummary,
 } from "./api/client";
+import ChallengeWorkspace from "./components/ChallengeWorkspace";
+import CreateChallengeModal from "./components/CreateChallengeModal";
 import DashboardView from "./components/DashboardView";
-import EditorPanel from "./components/EditorPanel";
-import IngestPanel from "./components/IngestPanel";
-import ProblemPanel from "./components/ProblemPanel";
 import ProfileMenu from "./components/ProfileMenu";
 import Sidebar, { type AppView } from "./components/Sidebar";
-import TestCasesIngestPanel from "./components/TestCasesIngestPanel";
+import TestCasesModal from "./components/TestCasesModal";
 import { useI18n } from "./i18n/context";
 import { parseAiJson } from "./lib/sanitizeAiJson";
 import {
@@ -52,6 +51,9 @@ export default function App() {
   const { t } = useI18n();
   const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme());
   const [view, setView] = useState<AppView>("dashboard");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [testCasesOpen, setTestCasesOpen] = useState(false);
+
   const [statement, setStatement] = useState("");
   const [jsonInput, setJsonInput] = useState("");
   const [testCasesInput, setTestCasesInput] = useState("");
@@ -156,20 +158,22 @@ export default function App() {
   }
 
   function handleCriarDesafio() {
-    setView("create");
-    setCurrentProblem(null);
-    setCurrentRawJson(null);
-    setCurrentSavedId(null);
     setStatement("");
     setJsonInput("");
-    setTestCasesInput("");
-    setCode("");
-    setResults(null);
-    setSaveStatus(emptyStatus);
     setGenerateStatus(emptyStatus);
-    setGenerateTestsStatus(emptyStatus);
-    setApplyTestsStatus(emptyStatus);
-    setRunStatus(emptyStatus);
+    setSaveStatus(emptyStatus);
+    setCreateOpen(true);
+  }
+
+  function handleCloseCreate() {
+    setCreateOpen(false);
+  }
+
+  function handleNavigate(next: AppView) {
+    setView(next);
+    if (next !== "workspace") {
+      setTestCasesOpen(false);
+    }
   }
 
   async function handleGenerate() {
@@ -196,14 +200,7 @@ export default function App() {
       kind: null,
     });
     try {
-      let context = "";
-      if (currentRawJson && currentRawJson.trim()) {
-        context = currentRawJson.trim();
-      } else if (jsonInput.trim()) {
-        context = jsonInput.trim();
-      } else {
-        context = statement.trim();
-      }
+      const context = (currentRawJson || "").trim();
       if (!context) {
         setGenerateTestsStatus({
           message: t("status.needContextForTests"),
@@ -253,7 +250,6 @@ export default function App() {
       const nextRaw = JSON.stringify(nextProblem, null, 2);
       setCurrentProblem(nextProblem);
       setCurrentRawJson(nextRaw);
-      setJsonInput(nextRaw);
       setTestCasesInput(JSON.stringify({ test_cases: testCases }, null, 2));
 
       if (currentSavedId) {
@@ -302,6 +298,7 @@ export default function App() {
           });
         }
       }
+      setTestCasesOpen(false);
     } catch (err) {
       setApplyTestsStatus({
         message: t("status.invalidJson", {
@@ -336,12 +333,9 @@ export default function App() {
       const { problem, seededFromExamples, count } =
         ensureInitialTestCases(base);
       const pretty = JSON.stringify(problem, null, 2);
-      setJsonInput(pretty);
-      applyProblem(problem, pretty, {
-        savedId: currentSavedId ?? null,
-      });
 
-      const id = await persistProblem(problem, pretty, currentSavedId);
+      const id = await persistProblem(problem, pretty, null);
+      setCurrentSavedId(id);
       await refreshHistory();
 
       setSaveStatus({
@@ -354,7 +348,14 @@ export default function App() {
           : t("status.challengeSaved", { id }),
         kind: "ok",
       });
-      setView("create");
+      setCreateOpen(false);
+      setStatement("");
+      setJsonInput("");
+      setCurrentProblem(null);
+      setCurrentRawJson(null);
+      setCurrentSavedId(null);
+      setCode("");
+      setView("library");
     } catch (err) {
       setSaveStatus({
         message: t("status.saveFailed", {
@@ -381,16 +382,13 @@ export default function App() {
         test_cases: Array.isArray(problem.test_cases) ? problem.test_cases : [],
       };
       const pretty = JSON.stringify(normalized, null, 2);
-      setJsonInput(pretty);
       applyProblem(normalized, pretty, { savedId: id });
-      setSaveStatus({
-        message: t("status.challengeLoadedNamed", {
-          title: normalized.title,
-        }),
-        kind: "ok",
-      });
+      setTestCasesInput("");
+      setGenerateTestsStatus(emptyStatus);
+      setApplyTestsStatus(emptyStatus);
+      setTestCasesOpen(false);
       setHistoryStatus({ message: t("status.challengeLoaded"), kind: "ok" });
-      setView("create");
+      setView("workspace");
     } catch (err) {
       setHistoryStatus({
         message: t("status.loadFailed", {
@@ -408,6 +406,12 @@ export default function App() {
       await deleteProblem(id);
       if (currentSavedId === id) {
         setCurrentSavedId(null);
+        setCurrentProblem(null);
+        setCurrentRawJson(null);
+        setCode("");
+        setResults(null);
+        setView("library");
+        setTestCasesOpen(false);
       }
       await refreshHistory();
       setHistoryStatus({ message: t("status.challengeDeleted"), kind: "ok" });
@@ -461,6 +465,8 @@ export default function App() {
     }
   }
 
+  const mainWide = view === "workspace";
+
   return (
     <div className="app-shell min-h-screen font-sans text-slate-900 antialiased dark:text-[#e7ecf2]">
       <div className="grid min-h-screen grid-cols-1 items-start md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
@@ -469,21 +475,29 @@ export default function App() {
           problems={problems}
           status={historyStatus.message}
           statusKind={historyStatus.kind}
-          onNavigate={setView}
+          onNavigate={handleNavigate}
           onRefresh={() => void refreshHistory()}
           onLoad={(id) => void handleLoadSaved(id)}
           onDelete={(id) => void handleDeleteSaved(id)}
         />
 
-        <div className="mx-auto w-full max-w-[920px] px-5 pb-12 pt-8 sm:px-3.5">
-          <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+        <div
+          className={
+            mainWide
+              ? "w-full px-3 pb-6 pt-5 sm:px-4"
+              : "mx-auto w-full max-w-[920px] px-5 pb-12 pt-8 sm:px-3.5"
+          }
+        >
+          <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="brand-title m-0 font-bold tracking-tight">
                 dojo-code
               </h1>
-              <p className="mt-1.5 text-base text-slate-500 dark:text-[#9aa8b8]">
-                {t("header.tagline")}
-              </p>
+              {view !== "workspace" ? (
+                <p className="mt-1.5 text-base text-slate-500 dark:text-[#9aa8b8]">
+                  {t("header.tagline")}
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -522,56 +536,61 @@ export default function App() {
             </section>
           ) : null}
 
-          {view === "create" ? (
-            <>
-              <IngestPanel
-                statement={statement}
-                jsonInput={jsonInput}
-                generateStatus={generateStatus.message}
-                generateStatusKind={generateStatus.kind}
-                saveStatus={saveStatus.message}
-                saveStatusKind={saveStatus.kind}
-                saving={saving}
-                onStatementChange={setStatement}
-                onJsonChange={setJsonInput}
-                onGenerate={() => void handleGenerate()}
-                onSave={() => void handleSaveDesafio()}
-              />
-
-              <TestCasesIngestPanel
-                testCasesInput={testCasesInput}
-                generateStatus={generateTestsStatus.message}
-                generateStatusKind={generateTestsStatus.kind}
-                applyStatus={applyTestsStatus.message}
-                applyStatusKind={applyTestsStatus.kind}
-                onInputChange={setTestCasesInput}
-                onGenerate={() => void handleGenerateTests()}
-                onApply={() => void handleApplyTests()}
-              />
-
-              {currentProblem ? <ProblemPanel problem={currentProblem} /> : null}
-
-              {currentProblem ? (
-                <EditorPanel
-                  code={code}
-                  runStatus={runStatus.message}
-                  runStatusKind={runStatus.kind}
-                  results={results}
-                  running={running}
-                  onCodeChange={setCode}
-                  onRun={() => void handleRun()}
-                />
-              ) : null}
-            </>
+          {view === "workspace" && currentProblem ? (
+            <ChallengeWorkspace
+              problem={currentProblem}
+              code={code}
+              theme={theme}
+              runStatus={runStatus.message}
+              runStatusKind={runStatus.kind}
+              results={results}
+              running={running}
+              onCodeChange={setCode}
+              onRun={() => void handleRun()}
+              onOpenTestCases={() => {
+                setGenerateTestsStatus(emptyStatus);
+                setApplyTestsStatus(emptyStatus);
+                setTestCasesOpen(true);
+              }}
+            />
           ) : null}
 
-          <footer className="mt-2 text-[0.85rem] text-slate-500 dark:text-[#9aa8b8]">
-            <p>
-              {t("header.footer", { code: "child_process" })}
-            </p>
-          </footer>
+          {view !== "workspace" ? (
+            <footer className="mt-2 text-[0.85rem] text-slate-500 dark:text-[#9aa8b8]">
+              <p>{t("header.footer", { code: "child_process" })}</p>
+            </footer>
+          ) : null}
         </div>
       </div>
+
+      <CreateChallengeModal
+        open={createOpen}
+        statement={statement}
+        jsonInput={jsonInput}
+        generateStatus={generateStatus.message}
+        generateStatusKind={generateStatus.kind}
+        saveStatus={saveStatus.message}
+        saveStatusKind={saveStatus.kind}
+        saving={saving}
+        onClose={handleCloseCreate}
+        onStatementChange={setStatement}
+        onJsonChange={setJsonInput}
+        onGenerate={() => void handleGenerate()}
+        onSave={() => void handleSaveDesafio()}
+      />
+
+      <TestCasesModal
+        open={testCasesOpen}
+        testCasesInput={testCasesInput}
+        generateStatus={generateTestsStatus.message}
+        generateStatusKind={generateTestsStatus.kind}
+        applyStatus={applyTestsStatus.message}
+        applyStatusKind={applyTestsStatus.kind}
+        onClose={() => setTestCasesOpen(false)}
+        onInputChange={setTestCasesInput}
+        onGenerate={() => void handleGenerateTests()}
+        onApply={() => void handleApplyTests()}
+      />
     </div>
   );
 }
