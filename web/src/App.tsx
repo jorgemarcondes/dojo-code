@@ -11,6 +11,7 @@ import {
   updateProblem,
   type SavedProblemSummary,
 } from "./api/client";
+import ChallengeSettingsModal from "./components/ChallengeSettingsModal";
 import ChallengeWorkspace from "./components/ChallengeWorkspace";
 import CreateChallengeModal from "./components/CreateChallengeModal";
 import DashboardView from "./components/DashboardView";
@@ -74,6 +75,9 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme());
   const [createOpen, setCreateOpen] = useState(false);
   const [testCasesOpen, setTestCasesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsStatus, setSettingsStatus] = useState<StatusState>(emptyStatus);
+  const [settingsSaving, setSettingsSaving] = useState(false);
 
   const [statement, setStatement] = useState("");
   const [jsonInput, setJsonInput] = useState("");
@@ -200,6 +204,8 @@ export default function App() {
         setGenerateTestsStatus(emptyStatus);
         setApplyTestsStatus(emptyStatus);
         setTestCasesOpen(false);
+        setSettingsOpen(false);
+        setSettingsStatus(emptyStatus);
         setHistoryStatus({ message: t("status.challengeLoaded"), kind: "ok" });
       } catch (err) {
         setCurrentProblem(null);
@@ -207,6 +213,8 @@ export default function App() {
         setCurrentSavedId(null);
         setCode("");
         setResults(null);
+        setSettingsOpen(false);
+        setSettingsStatus(emptyStatus);
         setHistoryStatus({
           message: t("status.loadFailed", {
             error: err instanceof Error ? err.message : String(err),
@@ -444,9 +452,52 @@ export default function App() {
     }
   }
 
+  async function handleSaveChallengeTitle(nextTitle: string) {
+    const title = nextTitle.trim();
+    if (!title) {
+      setSettingsStatus({
+        message: t("status.needTitleValue"),
+        kind: "error",
+      });
+      return;
+    }
+    if (!currentProblem || !currentSavedId || !currentRawJson) {
+      setSettingsStatus({
+        message: t("status.needSavedForTitle"),
+        kind: "error",
+      });
+      return;
+    }
+
+    setSettingsSaving(true);
+    setSettingsStatus({ message: t("status.updatingTitle"), kind: null });
+    try {
+      const nextProblem: Problem = { ...currentProblem, title };
+      const nextRaw = JSON.stringify(nextProblem, null, 2);
+      await updateProblem(currentSavedId, title, nextRaw);
+      setCurrentProblem(nextProblem);
+      setCurrentRawJson(nextRaw);
+      await refreshHistory();
+      setSettingsStatus({
+        message: t("status.titleUpdated"),
+        kind: "ok",
+      });
+    } catch (err) {
+      setSettingsStatus({
+        message: t("status.titleUpdateFailed", {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+        kind: "error",
+      });
+    } finally {
+      setSettingsSaving(false);
+    }
+  }
+
   async function handleDeleteSaved(id: number) {
     if (!window.confirm(t("status.confirmDelete"))) return;
     setHistoryStatus({ message: t("status.deleting"), kind: null });
+    setSettingsStatus({ message: t("status.deleting"), kind: null });
     try {
       await deleteProblem(id);
       if (currentSavedId === id || routeChallengeId === id) {
@@ -456,17 +507,19 @@ export default function App() {
         setCode("");
         setResults(null);
         setTestCasesOpen(false);
+        setSettingsOpen(false);
+        setSettingsStatus(emptyStatus);
         navigate("/library");
       }
       await refreshHistory();
       setHistoryStatus({ message: t("status.challengeDeleted"), kind: "ok" });
+      setSettingsStatus(emptyStatus);
     } catch (err) {
-      setHistoryStatus({
-        message: t("status.deleteFailed", {
-          error: err instanceof Error ? err.message : String(err),
-        }),
-        kind: "error",
+      const message = t("status.deleteFailed", {
+        error: err instanceof Error ? err.message : String(err),
       });
+      setHistoryStatus({ message, kind: "error" });
+      setSettingsStatus({ message, kind: "error" });
     }
   }
 
@@ -522,7 +575,6 @@ export default function App() {
           status={historyStatus.message}
           statusKind={historyStatus.kind}
           onRefresh={() => void refreshHistory()}
-          onDelete={(id) => void handleDeleteSaved(id)}
         />
 
         <div
@@ -589,12 +641,17 @@ export default function App() {
               runStatusKind={runStatus.kind}
               results={results}
               running={running}
+              savedId={currentSavedId}
               onCodeChange={setCode}
               onRun={() => void handleRun()}
               onOpenTestCases={() => {
                 setGenerateTestsStatus(emptyStatus);
                 setApplyTestsStatus(emptyStatus);
                 setTestCasesOpen(true);
+              }}
+              onOpenSettings={() => {
+                setSettingsStatus(emptyStatus);
+                setSettingsOpen(true);
               }}
             />
           ) : null}
@@ -640,6 +697,24 @@ export default function App() {
         onInputChange={setTestCasesInput}
         onGenerate={() => void handleGenerateTests()}
         onApply={() => void handleApplyTests()}
+      />
+
+      <ChallengeSettingsModal
+        open={settingsOpen}
+        title={currentProblem?.title ?? ""}
+        status={settingsStatus.message}
+        statusKind={settingsStatus.kind}
+        saving={settingsSaving}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsStatus(emptyStatus);
+        }}
+        onSaveTitle={(title) => void handleSaveChallengeTitle(title)}
+        onDelete={() => {
+          if (currentSavedId != null) {
+            void handleDeleteSaved(currentSavedId);
+          }
+        }}
       />
     </div>
   );

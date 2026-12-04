@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 import type { SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { formatTimestamp } from "../lib/format";
-import { btnDanger, btnGhost, btnSm } from "../ui";
+import { btnGhost, btnSm } from "../ui";
 import StatusMessage from "./StatusMessage";
 
 export type AppView = "dashboard" | "library" | "workspace";
@@ -14,7 +14,6 @@ type Props = {
   status: string;
   statusKind: "ok" | "error" | null;
   onRefresh: () => void;
-  onDelete: (id: number) => void;
 };
 
 const navItem =
@@ -31,7 +30,6 @@ export default function Sidebar({
   status,
   statusKind,
   onRefresh,
-  onDelete,
 }: Props) {
   const { t, locale } = useI18n();
   const empty = problems.length === 0;
@@ -111,7 +109,7 @@ export default function Sidebar({
               return (
                 <li
                   key={item.id}
-                  className={`flex flex-col gap-1.5 rounded-md border p-2.5 transition ${
+                  className={`rounded-md border p-2.5 transition ${
                     selected
                       ? "border-dojo-accent bg-dojo-accent/10 dark:border-dojo-accent/70 dark:bg-[#14352c]"
                       : "border-slate-200 bg-white hover:border-dojo-accent/50 dark:border-[#2a3441] dark:bg-[#0c1015] dark:hover:border-dojo-accent/40"
@@ -121,7 +119,7 @@ export default function Sidebar({
                 >
                   <NavLink
                     to={`/challenges/${item.id}`}
-                    className="m-0 w-full cursor-pointer border-0 bg-transparent p-0 text-left no-underline"
+                    className="m-0 block w-full cursor-pointer border-0 bg-transparent p-0 text-left no-underline"
                   >
                     <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
                       {item.title}
@@ -130,15 +128,6 @@ export default function Sidebar({
                       {meta}
                     </p>
                   </NavLink>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      className={`${btnDanger} ${btnSm}`}
-                      onClick={() => onDelete(item.id)}
-                    >
-                      {t("nav.delete")}
-                    </button>
-                  </div>
                 </li>
               );
             })}
