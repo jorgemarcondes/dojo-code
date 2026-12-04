@@ -29,6 +29,8 @@ export type Folder = {
   sort_order: number;
 };
 
+export type DeleteFolderMode = "delete-challenges" | "move-to-root";
+
 function countTestCases(content: string): number {
   try {
     const parsed = JSON.parse(content) as { test_cases?: unknown };
@@ -251,30 +253,97 @@ export async function updateFolder(
 
 export async function deleteFolder(id: number): Promise<boolean> {
   const database = await getDb();
-  // Move challenges back to root before deleting the folder, preserving their
-  // relative order by appending them to the end of the root list.
-  const movedStmt = database.prepare(
-    "SELECT id FROM problems WHERE folder_id = ? ORDER BY sort_order ASC, id ASC"
-  );
-  movedStmt.bind([id]);
-  const movedIds: number[] = [];
-  while (movedStmt.step()) {
-    movedIds.push(Number(movedStmt.getAsObject().id));
-  }
-  movedStmt.free();
+  return deleteFolderWithMode(database, id, "move-to-root");
+}
 
-  let nextRootOrder = await getNextProblemSortOrder(database, null);
-  movedIds.forEach((problemId) => {
-    database.run(
-      "UPDATE problems SET folder_id = NULL, sort_order = ? WHERE id = ?",
-      [nextRootOrder, problemId]
+async function deleteFolderWithMode(
+  database: Database,
+  id: number,
+  mode: DeleteFolderMode
+): Promise<boolean> {
+  const folder = await getFolder(id);
+  if (!folder) return false;
+
+  if (mode === "delete-challenges") {
+    database.run("DELETE FROM problems WHERE folder_id = ?", [id]);
+  } else {
+    // Move challenges back to root before deleting the folder, preserving their
+    // relative order by appending them to the end of the root list.
+    const movedStmt = database.prepare(
+      "SELECT id FROM problems WHERE folder_id = ? ORDER BY sort_order ASC, id ASC"
     );
-    nextRootOrder += 1;
-  });
+    movedStmt.bind([id]);
+    const movedIds: number[] = [];
+    while (movedStmt.step()) {
+      movedIds.push(Number(movedStmt.getAsObject().id));
+    }
+    movedStmt.free();
+
+    let nextRootOrder = await getNextProblemSortOrder(database, null);
+    movedIds.forEach((problemId) => {
+      database.run(
+        "UPDATE problems SET folder_id = NULL, sort_order = ? WHERE id = ?",
+        [nextRootOrder, problemId]
+      );
+      nextRootOrder += 1;
+    });
+  }
+
   database.run("DELETE FROM folders WHERE id = ?", [id]);
   const changes = database.getRowsModified();
   await persist();
   return changes > 0;
+}
+
+export async function deleteFolderByMode(
+  id: number,
+  mode: DeleteFolderMode
+): Promise<boolean> {
+  const database = await getDb();
+  return deleteFolderWithMode(database, id, mode);
+}
+
+export async function reorderFolders(orderedIds: number[]): Promise<Folder[]> {
+  const database = await getDb();
+  if (!orderedIds.length) {
+    return listFolders();
+  }
+
+  const seen = new Set<number>();
+  const uniqueIds = orderedIds.filter((id) => {
+    if (!Number.isInteger(id) || id < 1 || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  if (uniqueIds.length !== orderedIds.length) {
+    throw new Error("ordered_ids must contain unique positive integers");
+  }
+
+  const stmt = database.prepare(
+    "SELECT id FROM folders ORDER BY sort_order ASC, datetime(created_at) ASC, id ASC"
+  );
+  const currentIds: number[] = [];
+  while (stmt.step()) {
+    currentIds.push(Number(stmt.getAsObject().id));
+  }
+  stmt.free();
+
+  if (currentIds.length !== uniqueIds.length) {
+    throw new Error("ordered_ids must include every folder");
+  }
+  if (currentIds.some((currentId) => !seen.has(currentId))) {
+    throw new Error("ordered_ids must match the saved folders");
+  }
+
+  uniqueIds.forEach((folderId, index) => {
+    database.run("UPDATE folders SET sort_order = ? WHERE id = ?", [
+      index,
+      folderId,
+    ]);
+  });
+
+  await persist();
+  return listFolders();
 }
 
 export async function listProblems(): Promise<SavedProblemSummary[]> {

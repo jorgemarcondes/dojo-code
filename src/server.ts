@@ -6,11 +6,12 @@ import { fileURLToPath } from "node:url";
 import {
   DB_PATH,
   createFolder,
-  deleteFolder,
+  deleteFolderByMode,
   deleteProblem,
   getProblem,
   listFolders,
   listProblems,
+  reorderFolders,
   reorderProblemsInContainer,
   saveProblem,
   setProblemCompletion,
@@ -185,7 +186,10 @@ app.delete("/api/folders/:id", async (req, res) => {
       res.status(400).json({ error: "Invalid folder id" });
       return;
     }
-    const deleted = await deleteFolder(id);
+    const body = req.body as { mode?: unknown };
+    const mode =
+      body.mode === "delete-challenges" ? "delete-challenges" : "move-to-root";
+    const deleted = await deleteFolderByMode(id, mode);
     if (!deleted) {
       res.status(404).json({ error: "Folder not found" });
       return;
@@ -195,6 +199,30 @@ app.delete("/api/folders/:id", async (req, res) => {
     console.error(err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Failed to delete folder",
+    });
+  }
+});
+
+app.patch("/api/folders/reorder", async (req, res) => {
+  try {
+    const body = req.body as { ordered_ids?: unknown };
+    if (!Array.isArray(body.ordered_ids)) {
+      res.status(400).json({ error: "ordered_ids must be an array" });
+      return;
+    }
+
+    const orderedIds = body.ordered_ids.map((value) => Number(value));
+    if (orderedIds.some((id) => !Number.isInteger(id) || id < 1)) {
+      res.status(400).json({ error: "ordered_ids must contain positive integers" });
+      return;
+    }
+
+    const folders = await reorderFolders(orderedIds);
+    res.json({ folders });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to reorder folders",
     });
   }
 });

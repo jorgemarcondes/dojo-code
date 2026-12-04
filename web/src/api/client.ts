@@ -20,6 +20,8 @@ export type Folder = {
   sort_order: number;
 };
 
+export type DeleteFolderMode = "delete-challenges" | "move-to-root";
+
 export type SavedProblem = SavedProblemSummary & {
   content: string;
 };
@@ -88,10 +90,42 @@ export async function updateFolder(
 }
 
 export async function deleteFolder(id: number): Promise<void> {
-  const res = await fetch(`/api/folders/${id}`, { method: "DELETE" });
+  const res = await fetch(`/api/folders/${id}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "move-to-root" satisfies DeleteFolderMode }),
+  });
   if (!res.ok && res.status !== 204) {
     throw new Error(await readError(res));
   }
+}
+
+export async function deleteFolderWithMode(
+  id: number,
+  mode: DeleteFolderMode
+): Promise<void> {
+  const res = await fetch(`/api/folders/${id}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode }),
+  });
+  if (!res.ok && res.status !== 204) {
+    throw new Error(await readError(res));
+  }
+}
+
+export async function reorderFolders(orderedIds: number[]): Promise<Folder[]> {
+  const res = await fetch("/api/folders/reorder", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ordered_ids: orderedIds }),
+  });
+  const data = (await res.json()) as {
+    folders?: Folder[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return Array.isArray(data.folders) ? data.folders : [];
 }
 
 export async function listProblems(): Promise<SavedProblemSummary[]> {

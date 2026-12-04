@@ -5,15 +5,18 @@ import {
   copyPromptWithContext,
   createFolder,
   createProblem,
-  deleteFolder,
+  deleteFolderWithMode,
   deleteProblem,
   getProblem,
   listFolders,
   listProblems,
   markProblemCompletion,
   moveProblemToFolder,
+  reorderFolders,
   reorderProblems,
   runTests,
+  updateFolder,
+  type DeleteFolderMode,
   updateProblem,
   type Folder,
   type SavedProblemSummary,
@@ -102,6 +105,9 @@ export default function App() {
   const [problems, setProblems] = useState<SavedProblemSummary[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [historyStatus, setHistoryStatus] = useState<StatusState>(emptyStatus);
+  const [folderSettingsStatus, setFolderSettingsStatus] =
+    useState<StatusState>(emptyStatus);
+  const [folderSettingsSaving, setFolderSettingsSaving] = useState(false);
   const [generateStatus, setGenerateStatus] =
     useState<StatusState>(emptyStatus);
   const [generateTestsStatus, setGenerateTestsStatus] =
@@ -149,6 +155,7 @@ export default function App() {
       setProblems(list);
       setFolders(folderList);
       setHistoryStatus(emptyStatus);
+      setFolderSettingsStatus(emptyStatus);
     } catch (err) {
       setHistoryStatus({
         message: t("status.listFailed", {
@@ -179,19 +186,102 @@ export default function App() {
     }
   }
 
-  async function handleDeleteFolder(folderId: number) {
-    if (!window.confirm(t("nav.confirmDeleteFolder"))) return;
-    try {
-      await deleteFolder(folderId);
-      await refreshHistory();
-      setHistoryStatus({ message: t("status.folderDeleted"), kind: "ok" });
-    } catch (err) {
-      setHistoryStatus({
-        message: t("status.folderDeleteFailed", {
-          error: err instanceof Error ? err.message : String(err),
-        }),
+  async function handleRenameFolder(folderId: number, nextName: string) {
+    const name = nextName.trim();
+    if (!name) {
+      setFolderSettingsStatus({
+        message: t("status.folderNameRequired"),
         kind: "error",
       });
+      return;
+    }
+
+    setFolderSettingsSaving(true);
+    setFolderSettingsStatus({ message: t("status.folderUpdating"), kind: null });
+    try {
+      const saved = await updateFolder(folderId, name);
+      setFolders((prev) =>
+        prev.map((folder) => (folder.id === folderId ? saved : folder))
+      );
+      setFolderSettingsStatus({
+        message: t("status.folderUpdated"),
+        kind: "ok",
+      });
+      setHistoryStatus({ message: t("status.folderUpdated"), kind: "ok" });
+    } catch (err) {
+      const message = t("status.folderUpdateFailed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      setFolderSettingsStatus({ message, kind: "error" });
+      setHistoryStatus({ message, kind: "error" });
+    } finally {
+      setFolderSettingsSaving(false);
+    }
+  }
+
+  async function handleMoveFolder(folderId: number, direction: "up" | "down") {
+    const currentIndex = folders.findIndex((folder) => folder.id === folderId);
+    if (currentIndex === -1) return;
+
+    const targetIndex =
+      direction === "up" ? currentIndex - 1 : currentIndex + 1;
+    if (targetIndex < 0 || targetIndex >= folders.length) return;
+
+    const nextOrder = [...folders];
+    const [folder] = nextOrder.splice(currentIndex, 1);
+    nextOrder.splice(targetIndex, 0, folder);
+
+    setFolderSettingsSaving(true);
+    setFolderSettingsStatus({ message: t("status.folderReordering"), kind: null });
+    try {
+      const savedFolders = await reorderFolders(
+        nextOrder.map((nextFolder) => nextFolder.id)
+      );
+      setFolders(savedFolders);
+      setFolderSettingsStatus({
+        message: t("status.folderReordered"),
+        kind: "ok",
+      });
+      setHistoryStatus({ message: t("status.folderReordered"), kind: "ok" });
+    } catch (err) {
+      const message = t("status.folderReorderFailed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      setFolderSettingsStatus({ message, kind: "error" });
+      setHistoryStatus({ message, kind: "error" });
+    } finally {
+      setFolderSettingsSaving(false);
+    }
+  }
+
+  async function handleDeleteFolderWithMode(
+    folderId: number,
+    mode: DeleteFolderMode
+  ) {
+    const confirmKey =
+      mode === "delete-challenges"
+        ? "nav.confirmDeleteFolderAndChallenges"
+        : "nav.confirmDeleteFolderMoveToRoot";
+    if (!window.confirm(t(confirmKey))) return;
+    setFolderSettingsSaving(true);
+    setFolderSettingsStatus({ message: t("status.folderDeleting"), kind: null });
+    try {
+      await deleteFolderWithMode(folderId, mode);
+      await refreshHistory();
+      const successMessage =
+        mode === "delete-challenges"
+          ? t("status.folderDeletedWithChallenges")
+          : t("status.folderDeleted");
+      setHistoryStatus({ message: successMessage, kind: "ok" });
+      setFolderSettingsStatus({ message: successMessage, kind: "ok" });
+    } catch (err) {
+      const message = t("status.folderDeleteFailed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      setHistoryStatus({ message, kind: "error" });
+      setFolderSettingsStatus({ message, kind: "error" });
+    } finally {
+      setFolderSettingsSaving(false);
     }
   }
 
@@ -767,7 +857,18 @@ export default function App() {
           statusKind={historyStatus.kind}
           onRefresh={() => void refreshHistory()}
           onCreateFolder={() => void handleCreateFolder()}
-          onDeleteFolder={(folderId) => void handleDeleteFolder(folderId)}
+          folderSettingsStatus={folderSettingsStatus.message}
+          folderSettingsStatusKind={folderSettingsStatus.kind}
+          folderSettingsSaving={folderSettingsSaving}
+          onRenameFolder={(folderId, name) =>
+            void handleRenameFolder(folderId, name)
+          }
+          onMoveFolder={(folderId, direction) =>
+            void handleMoveFolder(folderId, direction)
+          }
+          onDeleteFolder={(folderId, mode) =>
+            void handleDeleteFolderWithMode(folderId, mode)
+          }
           onMoveProblem={handleMoveProblem}
           onReorderProblems={handleReorderProblems}
         />
