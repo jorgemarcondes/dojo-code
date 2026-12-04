@@ -14,7 +14,15 @@ npm install
 npm run dev
 ```
 
-Dev starts **both** the Express API (`:3000`) and the Vite React UI (`:5173`) via `concurrently`. Open [http://localhost:5173](http://localhost:5173) — Vite proxies `/api` to Express.
+Dev starts **both** the Express API (`:3000` by default) and the Vite React UI (`:5173`) via `concurrently`. Open [http://localhost:5173](http://localhost:5173) — Vite proxies `/api` to Express using the same `PORT` (or `API_URL` / `VITE_API_PROXY_TARGET` if set).
+
+If port `3000` is already taken (for example by Cursor Helper), set `PORT` once for both processes:
+
+```bash
+PORT=3001 npm run dev
+```
+
+`concurrently` passes that env to Express and Vite, so the API listens on `3001` and the `/api` proxy targets it.
 
 Production-style (API serves the built UI):
 
@@ -23,7 +31,7 @@ npm run build
 npm start
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Then open [http://localhost:3000](http://localhost:3000) (or whatever `PORT` you set).
 
 ## Workflow
 
@@ -132,9 +140,9 @@ dojo-code/
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Express API + Vite UI together (`concurrently`) |
-| `npm run dev:server` | Express API only (`tsx watch`) |
-| `npm run dev:web` | Vite React UI only (proxies `/api` → `:3000`) |
+| `npm run dev` | Express API + Vite UI together (`concurrently`; share `PORT` / `API_URL`) |
+| `npm run dev:server` | Express API only (`tsx watch`; `PORT`, default `3000`) |
+| `npm run dev:web` | Vite React UI only (proxies `/api` → `PORT` / `API_URL`, default `:3000`) |
 | `npm run build` | Build UI into `web/dist` |
 | `npm start` | Express once (serves `web/dist` when present) |
 | `npm run typecheck` | `tsc --noEmit` for server + web |
