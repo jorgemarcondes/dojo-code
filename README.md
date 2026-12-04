@@ -103,6 +103,7 @@ dojo-code/
 ├── examples/two-sum.json
 ├── data/                 # local only (gitignored)
 │   └── problems.db       # sql.js SQLite store
+├── sandbox/              # personal drafts (gitignored; not shipped)
 ├── src/
 │   ├── server.ts         # Express API (+ static web/dist in prod)
 │   ├── problems-db.ts    # sql.js persistence for history
@@ -121,6 +122,14 @@ dojo-code/
     │   ├── api/
     │   └── lib/
     └── dist/             # production build (gitignored)
+```
+
+## Local sandbox drafts
+
+`sandbox/` is a personal drafts folder at the repo root (gitignored; separate from `examples/`). Drop TypeScript files there and run them with the project’s existing `tsx` (already a `devDependency`):
+
+```bash
+npx tsx sandbox/foo.ts
 ```
 
 ## Safety / responsibility

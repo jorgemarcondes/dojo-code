@@ -10,3 +10,6 @@ dist/
 *.db
 data/*.db
 data/
+
+# Personal local drafts (not shipped)
+sandbox/
