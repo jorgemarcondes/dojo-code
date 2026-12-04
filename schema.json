@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jorgemarcondes/dojo-code/schema.json",
+  "title": "Dojo Code Problem",
+  "description": "Schema for a coding-practice problem consumed by dojo-code",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "difficulty",
+    "description",
+    "constraints",
+    "examples",
+    "test_cases",
+    "starter_code",
+    "function_signature"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Problem title"
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["Easy", "Medium", "Hard", "Custom"],
+      "description": "Difficulty level"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Problem statement in Markdown"
+    },
+    "constraints": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of constraints"
+    },
+    "examples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["input", "output"],
+        "properties": {
+          "input": { "type": "string" },
+          "output": { "type": "string" },
+          "explanation": { "type": "string" }
+        }
+      }
+    },
+    "test_cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["input", "expected_output"],
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "stdin for this test case"
+          },
+          "expected_output": {
+            "type": "string",
+            "description": "Expected stdout (compared after trim + whitespace normalize)"
+          }
+        }
+      }
+    },
+    "starter_code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["typescript"],
+      "properties": {
+        "typescript": {
+          "type": "string",
+          "description": "TypeScript starter that reads stdin and writes stdout"
+        }
+      }
+    },
+    "function_signature": {
+      "type": "string",
+      "description": "Suggested function signature for the solution"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional notes for the solver or generator"
+    }
+  }
+}
