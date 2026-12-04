@@ -1,8 +1,14 @@
 /** @typedef {import('../src/types').Problem} Problem */
 /** @typedef {import('../src/types').RunResponse} RunResponse */
 
+/**
+ * @typedef {{ id: number, title: string, created_at: string }} SavedProblemSummary
+ */
+
 /** @type {Problem | null} */
 let currentProblem = null;
+/** @type {string | null} */
+let currentRawJson = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,9 +18,13 @@ const codeEditorEl = $("code-editor");
 const generateStatus = $("generate-status");
 const renderStatus = $("render-status");
 const runStatus = $("run-status");
+const historyStatus = $("history-status");
 const problemPanel = $("problem-panel");
 const editorPanel = $("editor-panel");
 const resultsEl = $("results");
+const historyList = $("history-list");
+const historyEmpty = $("history-empty");
+const btnSave = $("btn-save");
 
 function setStatus(el, message, kind) {
   el.textContent = message;
@@ -110,11 +120,34 @@ function renderMarkdown(md) {
   return `<pre>${escapeHtml(md)}</pre>`;
 }
 
+function updateSaveButton() {
+  btnSave.disabled = !(currentProblem && currentRawJson);
+}
+
+/**
+ * @param {string} isoOrSqlite
+ */
+function formatTimestamp(isoOrSqlite) {
+  // sql.js stores UTC as "YYYY-MM-DD HH:MM:SS"
+  const normalized = String(isoOrSqlite).includes("T")
+    ? isoOrSqlite
+    : `${String(isoOrSqlite).replace(" ", "T")}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return String(isoOrSqlite);
+  return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
 /**
  * @param {Problem} problem
+ * @param {string} [rawJson]
  */
-function renderProblem(problem) {
+function renderProblem(problem, rawJson) {
   currentProblem = problem;
+  currentRawJson =
+    typeof rawJson === "string" && rawJson.trim()
+      ? rawJson.trim()
+      : JSON.stringify(problem, null, 2);
+  updateSaveButton();
 
   $("problem-title").textContent = problem.title;
   const badge = $("problem-difficulty");
@@ -172,6 +205,128 @@ function renderProblem(problem) {
   editorPanel.classList.remove("hidden");
   resultsEl.innerHTML = "";
   setStatus(runStatus, "", null);
+}
+
+/**
+ * @param {SavedProblemSummary[]} problems
+ */
+function renderHistoryList(problems) {
+  historyList.innerHTML = "";
+  const empty = !problems.length;
+  historyEmpty.classList.toggle("hidden", !empty);
+
+  for (const item of problems) {
+    const li = document.createElement("li");
+    li.className = "history-item";
+    li.dataset.id = String(item.id);
+
+    const title = document.createElement("p");
+    title.className = "history-item-title";
+    title.textContent = item.title;
+
+    const time = document.createElement("p");
+    time.className = "history-item-time";
+    time.textContent = formatTimestamp(item.created_at);
+
+    const actions = document.createElement("div");
+    actions.className = "history-item-actions";
+
+    const loadBtn = document.createElement("button");
+    loadBtn.type = "button";
+    loadBtn.className = "btn ghost btn-sm";
+    loadBtn.textContent = "Carregar";
+    loadBtn.addEventListener("click", () => loadSavedProblem(item.id));
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn danger btn-sm";
+    deleteBtn.textContent = "Excluir";
+    deleteBtn.addEventListener("click", () => deleteSavedProblem(item.id));
+
+    actions.append(loadBtn, deleteBtn);
+    li.append(title, time, actions);
+    historyList.appendChild(li);
+  }
+}
+
+async function refreshHistory() {
+  setStatus(historyStatus, "Carregando histórico…", null);
+  try {
+    const res = await fetch("/api/problems");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    renderHistoryList(Array.isArray(data.problems) ? data.problems : []);
+    setStatus(historyStatus, "", null);
+  } catch (err) {
+    setStatus(
+      historyStatus,
+      `Falha ao listar: ${err instanceof Error ? err.message : String(err)}`,
+      "error"
+    );
+  }
+}
+
+/**
+ * @param {number} id
+ */
+async function loadSavedProblem(id) {
+  setStatus(historyStatus, "Carregando problema…", null);
+  try {
+    const res = await fetch(`/api/problems/${id}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+    const raw = String(data.content || "");
+    let problem;
+    try {
+      problem = JSON.parse(raw);
+    } catch {
+      problem = JSON.parse(sanitizeAiJson(raw));
+    }
+    if (!problem.title || !Array.isArray(problem.test_cases)) {
+      throw new Error("JSON salvo precisa de title e test_cases");
+    }
+
+    jsonInputEl.value = raw;
+    renderProblem(problem, raw);
+    setStatus(renderStatus, `Problema "${problem.title}" carregado do histórico.`, "ok");
+    setStatus(historyStatus, "Problema carregado.", "ok");
+  } catch (err) {
+    setStatus(
+      historyStatus,
+      `Falha ao carregar: ${err instanceof Error ? err.message : String(err)}`,
+      "error"
+    );
+  }
+}
+
+/**
+ * @param {number} id
+ */
+async function deleteSavedProblem(id) {
+  if (!window.confirm("Excluir este problema do histórico?")) return;
+  setStatus(historyStatus, "Excluindo…", null);
+  try {
+    const res = await fetch(`/api/problems/${id}`, { method: "DELETE" });
+    if (!res.ok && res.status !== 204) {
+      let message = `HTTP ${res.status}`;
+      try {
+        const data = await res.json();
+        if (data.error) message = data.error;
+      } catch {
+        /* ignore */
+      }
+      throw new Error(message);
+    }
+    await refreshHistory();
+    setStatus(historyStatus, "Problema excluído.", "ok");
+  } catch (err) {
+    setStatus(
+      historyStatus,
+      `Falha ao excluir: ${err instanceof Error ? err.message : String(err)}`,
+      "error"
+    );
+  }
 }
 
 /**
@@ -250,8 +405,9 @@ $("btn-load-example").addEventListener("click", async () => {
     const res = await fetch("/api/example/two-sum");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const problem = await res.json();
-    jsonInputEl.value = JSON.stringify(problem, null, 2);
-    renderProblem(problem);
+    const raw = JSON.stringify(problem, null, 2);
+    jsonInputEl.value = raw;
+    renderProblem(problem, raw);
     setStatus(renderStatus, "Exemplo Two Sum carregado.", "ok");
   } catch (err) {
     setStatus(
@@ -271,15 +427,19 @@ $("btn-render").addEventListener("click", () => {
 
   try {
     let problem;
+    let normalized = raw;
     try {
       problem = JSON.parse(raw);
     } catch {
-      problem = JSON.parse(sanitizeAiJson(raw));
+      normalized = sanitizeAiJson(raw);
+      problem = JSON.parse(normalized);
     }
     if (!problem.title || !Array.isArray(problem.test_cases)) {
       throw new Error("JSON precisa de title e test_cases");
     }
-    renderProblem(problem);
+    const pretty = JSON.stringify(problem, null, 2);
+    jsonInputEl.value = pretty;
+    renderProblem(problem, pretty);
     setStatus(renderStatus, "Problema renderizado.", "ok");
   } catch (err) {
     setStatus(
@@ -289,6 +449,44 @@ $("btn-render").addEventListener("click", () => {
     );
   }
 });
+
+$("btn-save").addEventListener("click", async () => {
+  if (!currentProblem || !currentRawJson) {
+    setStatus(renderStatus, "Renderize um problema antes de salvar.", "error");
+    return;
+  }
+
+  btnSave.disabled = true;
+  setStatus(renderStatus, "Salvando no histórico…", null);
+  try {
+    const res = await fetch("/api/problems", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: currentProblem.title,
+        content: currentRawJson,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    await refreshHistory();
+    setStatus(renderStatus, `Salvo no histórico (#${data.id}).`, "ok");
+  } catch (err) {
+    setStatus(
+      renderStatus,
+      `Falha ao salvar: ${err instanceof Error ? err.message : String(err)}`,
+      "error"
+    );
+  } finally {
+    updateSaveButton();
+  }
+});
+
+$("btn-refresh-history").addEventListener("click", () => {
+  refreshHistory();
+});
+
+refreshHistory();
 
 $("btn-run").addEventListener("click", async () => {
   if (!currentProblem) {
