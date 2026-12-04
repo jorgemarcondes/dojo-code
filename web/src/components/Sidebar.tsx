@@ -24,7 +24,7 @@ export default function Sidebar({
 
   return (
     <aside
-      className="relative h-auto overflow-auto border-b border-slate-200 bg-slate-50/90 p-4 pb-6 dark:border-[#2a3441] dark:bg-[#171d25]/[0.88] md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r"
+      className="relative h-auto overflow-auto border-b border-slate-200 bg-slate-50 p-4 pb-6 dark:border-[#2a3441] dark:bg-[#171d25] md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r"
       aria-labelledby="history-title"
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">

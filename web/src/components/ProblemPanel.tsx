@@ -11,13 +11,13 @@ function badgeClass(difficulty: string): string {
     "inline-block rounded border px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wide";
   switch (difficulty.toLowerCase()) {
     case "easy":
-      return `${base} border-emerald-700/40 text-emerald-700 dark:border-[#2f5a42] dark:text-[#7dcea0]`;
+      return `${base} border-[#2f5a42] text-emerald-700 dark:text-[#7dcea0]`;
     case "medium":
-      return `${base} border-amber-700/40 text-amber-700 dark:border-[#5a4d20] dark:text-[#e8c547]`;
+      return `${base} border-[#5a4d20] text-amber-700 dark:text-[#e8c547]`;
     case "hard":
-      return `${base} border-red-700/40 text-red-700 dark:border-[#5a2f2f] dark:text-[#e88a8a]`;
+      return `${base} border-[#5a2f2f] text-red-700 dark:text-[#e88a8a]`;
     case "custom":
-      return `${base} border-sky-700/40 text-sky-700 dark:border-[#2f3f5a] dark:text-[#8ab4e8]`;
+      return `${base} border-[#2f3f5a] text-sky-700 dark:text-[#8ab4e8]`;
     default:
       return `${base} border-slate-300 bg-slate-100 text-slate-500 dark:border-[#2a3441] dark:bg-[#243040] dark:text-[#9aa8b8]`;
   }
@@ -125,7 +125,7 @@ export default function ProblemPanel({ problem }: Props) {
       </div>
 
       {problem.notes ? (
-        <p className="mt-4 border-l-[3px] border-dojo-accent bg-dojo-accent/10 p-3 text-[0.92rem] text-slate-500 dark:text-[#9aa8b8]">
+        <p className="mt-4 border-l-[3px] border-dojo-accent bg-[#e8f5f0] p-3 text-[0.92rem] text-slate-500 dark:bg-[#14352c] dark:text-[#9aa8b8]">
           {problem.notes}
         </p>
       ) : null}
