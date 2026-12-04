@@ -1,4 +1,5 @@
 import type { RunResponse } from "@shared/types";
+import { useI18n } from "../i18n/context";
 import {
   btnPrimary,
   fieldLabel,
@@ -28,13 +29,15 @@ export default function EditorPanel({
   onCodeChange,
   onRun,
 }: Props) {
+  const { t } = useI18n();
+
   return (
     <section className={panel} aria-labelledby="editor-title">
       <h2 id="editor-title" className={panelTitle}>
-        2. Solução TypeScript
+        {t("editor.title")}
       </h2>
       <label className={fieldLabel} htmlFor="code-editor">
-        Código (lê stdin, escreve stdout)
+        {t("editor.codeLabel")}
       </label>
       <textarea
         id="code-editor"
@@ -51,7 +54,7 @@ export default function EditorPanel({
           disabled={running}
           onClick={onRun}
         >
-          Rodar testes
+          {t("editor.run")}
         </button>
       </div>
       <StatusMessage message={runStatus} kind={runStatusKind} />
@@ -65,15 +68,23 @@ export default function EditorPanel({
                   : "m-0 text-sm text-dojo-danger"
               }
             >
-              {results.passed}/{results.total} testes passaram
-              {results.failed ? ` (${results.failed} falharam)` : ""}
+              {results.failed === 0
+                ? t("editor.summaryPass", {
+                    passed: results.passed,
+                    total: results.total,
+                  })
+                : t("editor.summaryFail", {
+                    passed: results.passed,
+                    total: results.total,
+                    failed: results.failed,
+                  })}
             </p>
             {results.results.map((r) => {
               const label = r.passed
-                ? "PASS"
+                ? t("editor.pass")
                 : r.timed_out
-                  ? "TIMEOUT"
-                  : "FAIL";
+                  ? t("editor.timeout")
+                  : t("editor.fail");
               return (
                 <div
                   key={r.index}
@@ -82,7 +93,7 @@ export default function EditorPanel({
                   }`}
                 >
                   <div className="mb-1.5 flex justify-between gap-2 font-semibold">
-                    <span>Caso #{r.index + 1}</span>
+                    <span>{t("editor.case", { n: r.index + 1 })}</span>
                     <span
                       className={
                         r.passed ? "text-dojo-pass" : "text-dojo-fail"
@@ -92,21 +103,23 @@ export default function EditorPanel({
                     </span>
                   </div>
                   <div>
-                    <strong>Input</strong>
+                    <strong>{t("editor.input")}</strong>
                   </div>
                   <pre className={preBlock}>{r.input}</pre>
                   <div>
-                    <strong>Esperado</strong>
+                    <strong>{t("editor.expected")}</strong>
                   </div>
                   <pre className={preBlock}>{r.expected_output}</pre>
                   <div>
-                    <strong>Obtido</strong>
+                    <strong>{t("editor.actual")}</strong>
                   </div>
-                  <pre className={preBlock}>{r.actual_output || "(vazio)"}</pre>
+                  <pre className={preBlock}>
+                    {r.actual_output || t("editor.emptyActual")}
+                  </pre>
                   {r.error ? (
                     <>
                       <div>
-                        <strong>Erro</strong>
+                        <strong>{t("editor.error")}</strong>
                       </div>
                       <pre className={preBlock}>{r.error}</pre>
                     </>
@@ -114,7 +127,7 @@ export default function EditorPanel({
                   {r.diff && !r.passed ? (
                     <>
                       <div>
-                        <strong>Diff</strong>
+                        <strong>{t("editor.diff")}</strong>
                       </div>
                       <pre className={preBlock}>{r.diff}</pre>
                     </>
