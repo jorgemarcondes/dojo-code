@@ -22,10 +22,13 @@ Open [http://localhost:3000](http://localhost:3000).
 2. Click **Gerar JSON** — copies `prompts/generate-problem.md` (plus your statement) to the clipboard.
 3. Paste that prompt into an external AI and ask for JSON only.
 4. Paste the AI JSON into the UI and click **Renderizar problema**.
-5. Edit the TypeScript starter (stdin → stdout).
-6. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
+5. (Optional) Click **Gerar testes (copiar prompt)** — copies `prompts/generate-test-cases.md` plus the current problem/statement. Paste the AI `test_cases` JSON and click **Aplicar casos de teste** to attach them (updates a saved history row via `PUT`, or asks to save if none yet).
+6. Edit the TypeScript starter (stdin → stdout).
+7. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
 
 You can also click **Carregar exemplo Two Sum** to try the bundled `examples/two-sum.json` without an AI.
+
+The problem view lists attached test cases (count + input/expected). The sidebar shows each saved problem’s test-case count.
 
 ## Problem history
 
@@ -48,9 +51,12 @@ API:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/problems` | List saved problems (`id`, `title`, `created_at`) |
+| `GET` | `/api/prompt` | Problem-generation prompt template |
+| `GET` | `/api/prompt/test-cases` | Test-cases-only prompt template |
+| `GET` | `/api/problems` | List saved problems (`id`, `title`, `created_at`, `test_case_count`) |
 | `GET` | `/api/problems/:id` | Fetch one saved problem (includes `content`) |
 | `POST` | `/api/problems` | Save `{ title, content }` |
+| `PUT` | `/api/problems/:id` | Update saved `{ title, content }` |
 | `DELETE` | `/api/problems/:id` | Delete a saved problem |
 
 ## Problem JSON schema
@@ -81,6 +87,7 @@ dojo-code/
 ├── tsconfig.json
 ├── schema.json
 ├── prompts/generate-problem.md
+├── prompts/generate-test-cases.md
 ├── examples/two-sum.json
 ├── data/                 # local only (gitignored)
 │   └── problems.db       # sql.js SQLite store
