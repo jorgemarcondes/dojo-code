@@ -359,6 +359,25 @@ export default function Sidebar({
     await onReorderProblems(folderId, reorderedIds);
   }
 
+  async function handleMoveFolderProblemInModal(
+    folderId: number,
+    problemId: number,
+    direction: "up" | "down"
+  ) {
+    const folderProblems = problemsByFolder.get(folderId) ?? [];
+    const currentIndex = folderProblems.findIndex((problem) => problem.id === problemId);
+    if (currentIndex === -1) return;
+    const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+    if (targetIndex < 0 || targetIndex >= folderProblems.length) return;
+    const next = [...folderProblems];
+    const [moved] = next.splice(currentIndex, 1);
+    next.splice(targetIndex, 0, moved);
+    await onReorderProblems(
+      folderId,
+      next.map((problem) => problem.id)
+    );
+  }
+
   function handleDropOnFolder(event: DragEvent, folderId: number) {
     event.preventDefault();
     clearDropTarget();
@@ -510,51 +529,12 @@ export default function Sidebar({
                   </div>
                   {open ? (
                     <ul className="m-0 flex list-none flex-col gap-1.5 px-2 pb-2 pt-0">
-                      <DropIndicator
-                        active={dragOverTarget === `${dropKey}:index:0`}
-                        onDragOver={(event) =>
-                          allowDrop(event, `${dropKey}:index:0`)
-                        }
-                        onDrop={(event) => {
-                          void handleDropAtIndex(event, folder.id, folderProblems, 0);
-                        }}
-                        onDragLeave={() => {
-                          if (dragOverTarget === `${dropKey}:index:0`) {
-                            clearDropTarget();
-                          }
-                        }}
-                      />
-                      {folderProblems.map((item, index) => (
+                      {folderProblems.map((item) => (
                         <Fragment key={item.id}>
                           <ChallengeItem
                             item={item}
                             selected={activeChallengeId === item.id}
                             onDragStart={handleProblemDragStart}
-                          />
-                          <DropIndicator
-                            active={
-                              dragOverTarget ===
-                              `${dropKey}:index:${index + 1}`
-                            }
-                            onDragOver={(event) =>
-                              allowDrop(event, `${dropKey}:index:${index + 1}`)
-                            }
-                            onDrop={(event) => {
-                              void handleDropAtIndex(
-                                event,
-                                folder.id,
-                                folderProblems,
-                                index + 1
-                              );
-                            }}
-                            onDragLeave={() => {
-                              if (
-                                dragOverTarget ===
-                                `${dropKey}:index:${index + 1}`
-                              ) {
-                                clearDropTarget();
-                              }
-                            }}
                           />
                         </Fragment>
                       ))}
@@ -662,6 +642,12 @@ export default function Sidebar({
             onDelete={(mode) => {
               if (settingsFolder) {
                 onDeleteFolder(settingsFolder.id, mode);
+              }
+            }}
+            folderProblems={settingsFolder ? problemsByFolder.get(settingsFolder.id) ?? [] : []}
+            onMoveFolderProblem={(problemId, direction) => {
+              if (settingsFolder) {
+                void handleMoveFolderProblemInModal(settingsFolder.id, problemId, direction);
               }
             }}
           />

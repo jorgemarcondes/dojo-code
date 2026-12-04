@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { DeleteFolderMode, Folder } from "../api/client";
+import type { DeleteFolderMode, Folder, SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { btnDanger, btnGhost, btnPrimary, fieldLabel } from "../ui";
 import StatusMessage from "./StatusMessage";
@@ -17,6 +17,11 @@ type Props = {
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: (mode: DeleteFolderMode) => void;
+  folderProblems: SavedProblemSummary[];
+  onMoveFolderProblem: (
+    problemId: number,
+    direction: "up" | "down"
+  ) => void;
 };
 
 const textInput =
@@ -38,6 +43,8 @@ export default function FolderSettingsModal({
   onMoveUp,
   onMoveDown,
   onDelete,
+  folderProblems,
+  onMoveFolderProblem,
 }: Props) {
   const { t } = useI18n();
   const [draftName, setDraftName] = useState(folder?.name ?? "");
@@ -73,7 +80,7 @@ export default function FolderSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-8"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-8"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -83,7 +90,7 @@ export default function FolderSettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="folder-settings-title"
-        className="my-4 w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl dark:border-[#2a3441] dark:bg-[#171d25]"
+        className="my-4 w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-6 shadow-xl dark:border-[#2a3441] dark:bg-[#171d25]"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
@@ -173,6 +180,59 @@ export default function FolderSettingsModal({
               {t("folderSettings.moveDown")}
             </button>
           </div>
+        </section>
+
+        <section
+          className="mt-6 border-t border-slate-200 pt-5 dark:border-[#2a3441]"
+          aria-labelledby="folder-settings-items-heading"
+        >
+          <h3
+            id="folder-settings-items-heading"
+            className="m-0 mb-2 text-[0.78rem] font-semibold uppercase tracking-wide text-slate-500 dark:text-[#9aa8b8]"
+          >
+            {t("folderSettings.itemsSection")}
+          </h3>
+          <p className="m-0 mb-3 text-sm text-slate-500 dark:text-[#9aa8b8]">
+            {t("folderSettings.itemsHint")}
+          </p>
+          {folderProblems.length === 0 ? (
+            <p className="m-0 rounded-md border border-dashed border-slate-300 px-3 py-3 text-sm text-slate-500 dark:border-[#2a3441] dark:text-[#9aa8b8]">
+              {t("folderSettings.itemsEmpty")}
+            </p>
+          ) : (
+            <ul className="m-0 flex max-h-[300px] list-none flex-col gap-2 overflow-y-auto p-0">
+              {folderProblems.map((problem, index) => (
+                <li
+                  key={problem.id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2.5 dark:border-[#2a3441]"
+                >
+                  <div className="min-w-0">
+                    <p className="m-0 truncate text-sm font-medium text-slate-900 dark:text-[#e7ecf2]">
+                      {problem.title}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      className={btnGhost}
+                      disabled={saving || index === 0}
+                      onClick={() => onMoveFolderProblem(problem.id, "up")}
+                    >
+                      {t("folderSettings.moveUp")}
+                    </button>
+                    <button
+                      type="button"
+                      className={btnGhost}
+                      disabled={saving || index === folderProblems.length - 1}
+                      onClick={() => onMoveFolderProblem(problem.id, "down")}
+                    >
+                      {t("folderSettings.moveDown")}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <StatusMessage message={status} kind={statusKind} />
