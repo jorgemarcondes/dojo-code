@@ -654,9 +654,9 @@ export default function App() {
                 <img
                   src="/ninja.svg"
                   alt=""
-                  width={48}
-                  height={48}
-                  className="brand-icon h-10 w-10 shrink-0 sm:h-12 sm:w-12"
+                  width={28}
+                  height={28}
+                  className="brand-icon h-7 w-7 shrink-0 sm:h-8 sm:w-8"
                   aria-hidden="true"
                 />
                 <h1 className="brand-title m-0 font-bold tracking-tight">
