@@ -27,6 +27,32 @@ Open [http://localhost:3000](http://localhost:3000).
 
 You can also click **Carregar exemplo Two Sum** to try the bundled `examples/two-sum.json` without an AI.
 
+## Problem history
+
+The left sidebar lists problems you save locally:
+
+1. Render a problem (paste JSON or load the example).
+2. Click **Salvar no histórico**.
+3. Later, use **Carregar** to put the saved JSON back into the editor and re-render it.
+4. **Excluir** removes an entry.
+
+Persistence uses **sql.js** (pure-JS SQLite) on the server. The database file is written to:
+
+```text
+data/problems.db
+```
+
+That path is gitignored (`*.db`, `data/`). No native SQLite compile step is required.
+
+API:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/problems` | List saved problems (`id`, `title`, `created_at`) |
+| `GET` | `/api/problems/:id` | Fetch one saved problem (includes `content`) |
+| `POST` | `/api/problems` | Save `{ title, content }` |
+| `DELETE` | `/api/problems/:id` | Delete a saved problem |
+
 ## Problem JSON schema
 
 See [`schema.json`](./schema.json). Required fields:
@@ -56,9 +82,12 @@ dojo-code/
 ├── schema.json
 ├── prompts/generate-problem.md
 ├── examples/two-sum.json
+├── data/                 # local only (gitignored)
+│   └── problems.db       # sql.js SQLite store
 ├── src/
-│   ├── server.ts    # Express + static web + /api/run
-│   ├── runner.ts    # local child_process test runner
+│   ├── server.ts         # Express + static web + APIs
+│   ├── problems-db.ts    # sql.js persistence for history
+│   ├── runner.ts         # local child_process test runner
 │   └── types.ts
 └── web/
     ├── index.html

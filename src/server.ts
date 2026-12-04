@@ -2,6 +2,13 @@ import express from "express";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DB_PATH,
+  deleteProblem,
+  getProblem,
+  listProblems,
+  saveProblem,
+} from "./problems-db.js";
 import { runTests } from "./runner.js";
 import type { Problem, RunRequest } from "./types.js";
 
@@ -93,6 +100,100 @@ app.post("/api/run", async (req, res) => {
   }
 });
 
+app.get("/api/problems", async (_req, res) => {
+  try {
+    const problems = await listProblems();
+    res.json({ problems });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to list problems",
+    });
+  }
+});
+
+app.get("/api/problems/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid problem id" });
+      return;
+    }
+    const problem = await getProblem(id);
+    if (!problem) {
+      res.status(404).json({ error: "Problem not found" });
+      return;
+    }
+    res.json(problem);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to get problem",
+    });
+  }
+});
+
+app.post("/api/problems", async (req, res) => {
+  try {
+    const body = req.body as { title?: unknown; content?: unknown };
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const content =
+      typeof body.content === "string" ? body.content.trim() : "";
+
+    if (!title) {
+      res.status(400).json({ error: "title is required" });
+      return;
+    }
+    if (!content) {
+      res.status(400).json({ error: "content (raw JSON) is required" });
+      return;
+    }
+
+    // Validate JSON shape lightly so we only store parseable problems
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      res.status(400).json({ error: "content must be valid JSON" });
+      return;
+    }
+    if (!parsed || typeof parsed !== "object") {
+      res.status(400).json({ error: "content must be a JSON object" });
+      return;
+    }
+
+    const saved = await saveProblem(title, content);
+    res.status(201).json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to save problem",
+    });
+  }
+});
+
+app.delete("/api/problems/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid problem id" });
+      return;
+    }
+    const deleted = await deleteProblem(id);
+    if (!deleted) {
+      res.status(404).json({ error: "Problem not found" });
+      return;
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to delete problem",
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`dojo-code listening on http://localhost:${PORT}`);
+  console.log(`problem history db: ${DB_PATH}`);
 });
