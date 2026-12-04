@@ -13,14 +13,13 @@ type Props = {
   jsonInput: string;
   generateStatus: string;
   generateStatusKind: "ok" | "error" | null;
-  renderStatus: string;
-  renderStatusKind: "ok" | "error" | null;
-  canSave: boolean;
+  saveStatus: string;
+  saveStatusKind: "ok" | "error" | null;
+  saving: boolean;
   onStatementChange: (value: string) => void;
   onJsonChange: (value: string) => void;
   onGenerate: () => void;
   onLoadExample: () => void;
-  onRender: () => void;
   onSave: () => void;
 };
 
@@ -29,23 +28,22 @@ export default function IngestPanel({
   jsonInput,
   generateStatus,
   generateStatusKind,
-  renderStatus,
-  renderStatusKind,
-  canSave,
+  saveStatus,
+  saveStatusKind,
+  saving,
   onStatementChange,
   onJsonChange,
   onGenerate,
   onLoadExample,
-  onRender,
   onSave,
 }: Props) {
   return (
     <section className={panel} aria-labelledby="ingest-title">
       <h2 id="ingest-title" className={panelTitle}>
-        1. Gerar / colar problema
+        1. Gerar / colar desafio
       </h2>
       <label className={fieldLabel} htmlFor="statement">
-        Enunciado do problema
+        Enunciado do desafio
       </label>
       <textarea
         id="statement"
@@ -66,30 +64,27 @@ export default function IngestPanel({
       <StatusMessage message={generateStatus} kind={generateStatusKind} />
 
       <label className={`${fieldLabel} mt-4`} htmlFor="json-input">
-        JSON do problema (resposta do AI)
+        JSON do desafio (resposta do AI)
       </label>
       <textarea
         id="json-input"
         className={textarea}
         rows={10}
-        placeholder='Cole o JSON gerado aqui e clique em "Renderizar problema".'
+        placeholder='Cole o JSON gerado aqui e clique em "Salvar desafio".'
         value={jsonInput}
         onChange={(e) => onJsonChange(e.target.value)}
       />
       <div className="mt-3 flex flex-wrap gap-2.5">
-        <button type="button" className={btnPrimary} onClick={onRender}>
-          Renderizar problema
-        </button>
         <button
           type="button"
-          className={btnGhost}
-          disabled={!canSave}
+          className={btnPrimary}
+          disabled={saving}
           onClick={onSave}
         >
-          Salvar no histórico
+          Salvar desafio
         </button>
       </div>
-      <StatusMessage message={renderStatus} kind={renderStatusKind} />
+      <StatusMessage message={saveStatus} kind={saveStatusKind} />
     </section>
   );
 }

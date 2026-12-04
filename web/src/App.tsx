@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Problem, RunResponse } from "@shared/types";
 import {
   copyPromptWithContext,
@@ -11,19 +11,25 @@ import {
   updateProblem,
   type SavedProblemSummary,
 } from "./api/client";
+import DashboardView from "./components/DashboardView";
 import EditorPanel from "./components/EditorPanel";
 import IngestPanel from "./components/IngestPanel";
 import ProblemPanel from "./components/ProblemPanel";
-import Sidebar from "./components/Sidebar";
+import Sidebar, { type AppView } from "./components/Sidebar";
 import TestCasesIngestPanel from "./components/TestCasesIngestPanel";
 import ThemeToggle from "./components/ThemeToggle";
 import { parseAiJson } from "./lib/sanitizeAiJson";
-import { extractTestCases, validateTestCases } from "./lib/testCases";
+import {
+  ensureInitialTestCases,
+  extractTestCases,
+  validateTestCases,
+} from "./lib/testCases";
 import {
   applyTheme,
   resolveInitialTheme,
   type Theme,
 } from "./lib/theme";
+import { btnPrimary } from "./ui";
 
 type StatusKind = "ok" | "error" | null;
 
@@ -34,17 +40,17 @@ type StatusState = {
 
 const emptyStatus: StatusState = { message: "", kind: null };
 
-function isRenderableProblem(value: unknown): value is Problem {
+function isSaveableDesafio(value: unknown): value is Problem {
   return (
     !!value &&
     typeof value === "object" &&
-    typeof (value as Problem).title === "string" &&
-    Array.isArray((value as Problem).test_cases)
+    typeof (value as Problem).title === "string"
   );
 }
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme());
+  const [view, setView] = useState<AppView>("dashboard");
   const [statement, setStatement] = useState("");
   const [jsonInput, setJsonInput] = useState("");
   const [testCasesInput, setTestCasesInput] = useState("");
@@ -62,19 +68,28 @@ export default function App() {
     useState<StatusState>(emptyStatus);
   const [applyTestsStatus, setApplyTestsStatus] =
     useState<StatusState>(emptyStatus);
-  const [renderStatus, setRenderStatus] = useState<StatusState>(emptyStatus);
+  const [saveStatus, setSaveStatus] = useState<StatusState>(emptyStatus);
+  const [saving, setSaving] = useState(false);
   const [runStatus, setRunStatus] = useState<StatusState>(emptyStatus);
   const [results, setResults] = useState<RunResponse | null>(null);
   const [running, setRunning] = useState(false);
 
-  const canSave = !!(currentProblem && currentRawJson);
+  const totalTestCases = useMemo(
+    () =>
+      problems.reduce(
+        (sum, p) =>
+          sum + (typeof p.test_case_count === "number" ? p.test_case_count : 0),
+        0
+      ),
+    [problems]
+  );
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
   const refreshHistory = useCallback(async () => {
-    setHistoryStatus({ message: "Carregando histórico…", kind: null });
+    setHistoryStatus({ message: "Carregando biblioteca…", kind: null });
     try {
       const list = await listProblems();
       setProblems(list);
@@ -123,23 +138,35 @@ export default function App() {
     setRunStatus(emptyStatus);
   }
 
-  async function persistCurrentProblem(): Promise<number> {
-    if (!currentProblem || !currentRawJson) {
-      throw new Error("Nenhum problema em memória para salvar");
-    }
-
-    if (currentSavedId) {
-      const saved = await updateProblem(
-        currentSavedId,
-        currentProblem.title,
-        currentRawJson
-      );
+  async function persistProblem(
+    problem: Problem,
+    rawJson: string,
+    savedId: number | null
+  ): Promise<number> {
+    if (savedId) {
+      const saved = await updateProblem(savedId, problem.title, rawJson);
       return saved.id;
     }
-
-    const saved = await createProblem(currentProblem.title, currentRawJson);
+    const saved = await createProblem(problem.title, rawJson);
     setCurrentSavedId(saved.id);
     return saved.id;
+  }
+
+  function handleCriarDesafio() {
+    setView("create");
+    setCurrentProblem(null);
+    setCurrentRawJson(null);
+    setCurrentSavedId(null);
+    setStatement("");
+    setJsonInput("");
+    setTestCasesInput("");
+    setCode("");
+    setResults(null);
+    setSaveStatus(emptyStatus);
+    setGenerateStatus(emptyStatus);
+    setGenerateTestsStatus(emptyStatus);
+    setApplyTestsStatus(emptyStatus);
+    setRunStatus(emptyStatus);
   }
 
   async function handleGenerate() {
@@ -176,7 +203,7 @@ export default function App() {
       if (!context) {
         setGenerateTestsStatus({
           message:
-            "Cole um enunciado, renderize um problema, ou cole JSON do desafio antes de gerar testes.",
+            "Cole um enunciado, salve um desafio, ou cole JSON do desafio antes de gerar testes.",
           kind: "error",
         });
         return;
@@ -207,7 +234,7 @@ export default function App() {
     if (!currentProblem) {
       setApplyTestsStatus({
         message:
-          "Renderize um problema (ou carregue do histórico) antes de aplicar casos de teste.",
+          "Salve um desafio (ou carregue da biblioteca) antes de aplicar casos de teste.",
         kind: "error",
       });
       return;
@@ -228,7 +255,7 @@ export default function App() {
 
       if (currentSavedId) {
         setApplyTestsStatus({
-          message: "Atualizando problema salvo…",
+          message: "Atualizando desafio salvo…",
           kind: null,
         });
         const saved = await updateProblem(
@@ -238,16 +265,16 @@ export default function App() {
         );
         await refreshHistory();
         setApplyTestsStatus({
-          message: `${testCases.length} casos aplicados e salvos no histórico (#${saved.id}).`,
+          message: `${testCases.length} casos aplicados e salvos na biblioteca (#${saved.id}).`,
           kind: "ok",
         });
       } else {
         const shouldSave = window.confirm(
-          `${testCases.length} casos aplicados na memória. Salvar no histórico agora?`
+          `${testCases.length} casos aplicados na memória. Salvar na biblioteca agora?`
         );
         if (shouldSave) {
           setApplyTestsStatus({
-            message: "Salvando no histórico…",
+            message: "Salvando na biblioteca…",
             kind: null,
           });
           const saved = await createProblem(nextProblem.title, nextRaw);
@@ -259,7 +286,7 @@ export default function App() {
           });
         } else {
           setApplyTestsStatus({
-            message: `${testCases.length} casos aplicados no problema atual (não salvo).`,
+            message: `${testCases.length} casos aplicados no desafio atual (não salvo).`,
             kind: "ok",
           });
         }
@@ -273,86 +300,98 @@ export default function App() {
   }
 
   async function handleLoadExample() {
-    setRenderStatus({ message: "Carregando exemplo…", kind: null });
+    setSaveStatus({ message: "Carregando exemplo…", kind: null });
     try {
       const problem = await fetchTwoSumExample();
-      const raw = JSON.stringify(problem, null, 2);
+      const { problem: withTests } = ensureInitialTestCases(problem);
+      const raw = JSON.stringify(withTests, null, 2);
       setJsonInput(raw);
-      applyProblem(problem, raw, { savedId: null });
-      setRenderStatus({ message: "Exemplo Two Sum carregado.", kind: "ok" });
+      applyProblem(withTests, raw, { savedId: null });
+      setSaveStatus({
+        message:
+          "Exemplo Two Sum carregado. Clique em Salvar desafio para persistir.",
+        kind: "ok",
+      });
     } catch (err) {
-      setRenderStatus({
+      setSaveStatus({
         message: `Falha ao carregar exemplo: ${err instanceof Error ? err.message : String(err)}`,
         kind: "error",
       });
     }
   }
 
-  function handleRender() {
+  async function handleSaveDesafio() {
     const raw = jsonInput.trim();
     if (!raw) {
-      setRenderStatus({
-        message: "Cole um JSON de problema primeiro.",
+      setSaveStatus({
+        message: "Cole um JSON de desafio primeiro.",
         kind: "error",
       });
       return;
     }
 
+    setSaving(true);
+    setSaveStatus({ message: "Salvando desafio…", kind: null });
     try {
-      const problem = parseAiJson<unknown>(raw);
-      if (!isRenderableProblem(problem)) {
-        throw new Error("JSON precisa de title e test_cases");
+      const parsed = parseAiJson<unknown>(raw);
+      if (!isSaveableDesafio(parsed)) {
+        throw new Error("JSON precisa de title");
       }
+      const base: Problem = {
+        ...parsed,
+        test_cases: Array.isArray(parsed.test_cases) ? parsed.test_cases : [],
+      };
+      const { problem, seeded, count } = ensureInitialTestCases(base);
       const pretty = JSON.stringify(problem, null, 2);
       setJsonInput(pretty);
-      applyProblem(problem, pretty, { savedId: null });
-      setRenderStatus({ message: "Problema renderizado.", kind: "ok" });
-    } catch (err) {
-      setRenderStatus({
-        message: `JSON inválido: ${err instanceof Error ? err.message : String(err)}. Corrija aspas não escapadas (ex.: \\" dentro de strings) ou use o botão de exemplo.`,
-        kind: "error",
+      applyProblem(problem, pretty, {
+        savedId: currentSavedId ?? null,
       });
-    }
-  }
 
-  async function handleSave() {
-    if (!currentProblem || !currentRawJson) {
-      setRenderStatus({
-        message: "Renderize um problema antes de salvar.",
-        kind: "error",
-      });
-      return;
-    }
-
-    setRenderStatus({ message: "Salvando no histórico…", kind: null });
-    try {
-      const id = await persistCurrentProblem();
+      const id = await persistProblem(problem, pretty, currentSavedId);
       await refreshHistory();
-      setRenderStatus({ message: `Salvo no histórico (#${id}).`, kind: "ok" });
+
+      const seedNote = seeded
+        ? ` ${count} caso${count === 1 ? "" : "s"} de teste inicial${count === 1 ? "" : "is"} gerado${count === 1 ? "" : "s"} a partir dos exemplos (ou placeholders).`
+        : "";
+      setSaveStatus({
+        message: `Desafio salvo (#${id}).${seedNote}`,
+        kind: "ok",
+      });
+      setView("create");
     } catch (err) {
-      setRenderStatus({
-        message: `Falha ao salvar: ${err instanceof Error ? err.message : String(err)}`,
+      setSaveStatus({
+        message: `Falha ao salvar: ${err instanceof Error ? err.message : String(err)}. Corrija aspas não escapadas (ex.: \\" dentro de strings) ou use o botão de exemplo.`,
         kind: "error",
       });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleLoadSaved(id: number) {
-    setHistoryStatus({ message: "Carregando problema…", kind: null });
+    setHistoryStatus({ message: "Carregando desafio…", kind: null });
     try {
       const data = await getProblem(id);
       const raw = String(data.content || "");
       const problem = parseAiJson<unknown>(raw);
-      if (!isRenderableProblem(problem)) {
-        throw new Error("JSON salvo precisa de title e test_cases");
+      if (!isSaveableDesafio(problem)) {
+        throw new Error("JSON salvo precisa de title");
       }
-      setJsonInput(raw);
-      applyProblem(problem, raw, { savedId: id });
-      setRenderStatus({
-        message: `Problema "${problem.title}" carregado do histórico.`,
+      const base: Problem = {
+        ...problem,
+        test_cases: Array.isArray(problem.test_cases) ? problem.test_cases : [],
+      };
+      const { problem: withTests } = ensureInitialTestCases(base);
+      const pretty = JSON.stringify(withTests, null, 2);
+      setJsonInput(pretty);
+      applyProblem(withTests, pretty, { savedId: id });
+      setSaveStatus({
+        message: `Desafio "${withTests.title}" carregado da biblioteca.`,
         kind: "ok",
       });
-      setHistoryStatus({ message: "Problema carregado.", kind: "ok" });
+      setHistoryStatus({ message: "Desafio carregado.", kind: "ok" });
+      setView("create");
     } catch (err) {
       setHistoryStatus({
         message: `Falha ao carregar: ${err instanceof Error ? err.message : String(err)}`,
@@ -362,7 +401,7 @@ export default function App() {
   }
 
   async function handleDeleteSaved(id: number) {
-    if (!window.confirm("Excluir este problema do histórico?")) return;
+    if (!window.confirm("Excluir este desafio da biblioteca?")) return;
     setHistoryStatus({ message: "Excluindo…", kind: null });
     try {
       await deleteProblem(id);
@@ -370,7 +409,7 @@ export default function App() {
         setCurrentSavedId(null);
       }
       await refreshHistory();
-      setHistoryStatus({ message: "Problema excluído.", kind: "ok" });
+      setHistoryStatus({ message: "Desafio excluído.", kind: "ok" });
     } catch (err) {
       setHistoryStatus({
         message: `Falha ao excluir: ${err instanceof Error ? err.message : String(err)}`,
@@ -382,7 +421,7 @@ export default function App() {
   async function handleRun() {
     if (!currentProblem) {
       setRunStatus({
-        message: "Renderize um problema antes de rodar.",
+        message: "Salve um desafio antes de rodar.",
         kind: "error",
       });
       return;
@@ -423,9 +462,11 @@ export default function App() {
     <div className="app-shell min-h-screen font-sans text-slate-900 antialiased dark:text-[#e7ecf2]">
       <div className="grid min-h-screen grid-cols-1 items-start md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
         <Sidebar
+          view={view}
           problems={problems}
           status={historyStatus.message}
           statusKind={historyStatus.kind}
+          onNavigate={setView}
           onRefresh={() => void refreshHistory()}
           onLoad={(id) => void handleLoadSaved(id)}
           onDelete={(id) => void handleDeleteSaved(id)}
@@ -438,56 +479,89 @@ export default function App() {
                 dojo-code
               </h1>
               <p className="mt-1.5 text-base text-slate-500 dark:text-[#9aa8b8]">
-                Treino local de problemas em TypeScript — sem execução remota.
+                Treino local de desafios em TypeScript — sem execução remota.
               </p>
             </div>
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                className={btnPrimary}
+                onClick={handleCriarDesafio}
+              >
+                Criar desafio
+              </button>
+              <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            </div>
           </header>
 
-          <IngestPanel
-            statement={statement}
-            jsonInput={jsonInput}
-            generateStatus={generateStatus.message}
-            generateStatusKind={generateStatus.kind}
-            renderStatus={renderStatus.message}
-            renderStatusKind={renderStatus.kind}
-            canSave={canSave}
-            onStatementChange={setStatement}
-            onJsonChange={setJsonInput}
-            onGenerate={() => void handleGenerate()}
-            onLoadExample={() => void handleLoadExample()}
-            onRender={handleRender}
-            onSave={() => void handleSave()}
-          />
-
-          <TestCasesIngestPanel
-            testCasesInput={testCasesInput}
-            generateStatus={generateTestsStatus.message}
-            generateStatusKind={generateTestsStatus.kind}
-            applyStatus={applyTestsStatus.message}
-            applyStatusKind={applyTestsStatus.kind}
-            onInputChange={setTestCasesInput}
-            onGenerate={() => void handleGenerateTests()}
-            onApply={() => void handleApplyTests()}
-          />
-
-          {currentProblem ? <ProblemPanel problem={currentProblem} /> : null}
-
-          {currentProblem ? (
-            <EditorPanel
-              code={code}
-              runStatus={runStatus.message}
-              runStatusKind={runStatus.kind}
-              results={results}
-              running={running}
-              onCodeChange={setCode}
-              onRun={() => void handleRun()}
+          {view === "dashboard" ? (
+            <DashboardView
+              challengeCount={problems.length}
+              testCaseCount={totalTestCases}
             />
+          ) : null}
+
+          {view === "library" ? (
+            <section className="mb-5 rounded-lg border border-slate-200 bg-white p-5 dark:border-[#2a3441] dark:bg-[#171d25]">
+              <h2 className="mb-2 text-lg font-semibold text-slate-900 dark:text-[#e7ecf2]">
+                Minha biblioteca
+              </h2>
+              <p className="m-0 text-[0.95rem] text-slate-500 dark:text-[#9aa8b8]">
+                {problems.length === 0
+                  ? "Nenhum desafio salvo ainda. Use Criar desafio para começar."
+                  : `${problems.length} desafio${problems.length === 1 ? "" : "s"} · ${totalTestCases} caso${totalTestCases === 1 ? "" : "s"} de teste. Selecione um item na barra lateral para carregar.`}
+              </p>
+            </section>
+          ) : null}
+
+          {view === "create" ? (
+            <>
+              <IngestPanel
+                statement={statement}
+                jsonInput={jsonInput}
+                generateStatus={generateStatus.message}
+                generateStatusKind={generateStatus.kind}
+                saveStatus={saveStatus.message}
+                saveStatusKind={saveStatus.kind}
+                saving={saving}
+                onStatementChange={setStatement}
+                onJsonChange={setJsonInput}
+                onGenerate={() => void handleGenerate()}
+                onLoadExample={() => void handleLoadExample()}
+                onSave={() => void handleSaveDesafio()}
+              />
+
+              <TestCasesIngestPanel
+                testCasesInput={testCasesInput}
+                generateStatus={generateTestsStatus.message}
+                generateStatusKind={generateTestsStatus.kind}
+                applyStatus={applyTestsStatus.message}
+                applyStatusKind={applyTestsStatus.kind}
+                onInputChange={setTestCasesInput}
+                onGenerate={() => void handleGenerateTests()}
+                onApply={() => void handleApplyTests()}
+              />
+
+              {currentProblem ? <ProblemPanel problem={currentProblem} /> : null}
+
+              {currentProblem ? (
+                <EditorPanel
+                  code={code}
+                  runStatus={runStatus.message}
+                  runStatusKind={runStatus.kind}
+                  results={results}
+                  running={running}
+                  onCodeChange={setCode}
+                  onRun={() => void handleRun()}
+                />
+              ) : null}
+            </>
           ) : null}
 
           <footer className="mt-2 text-[0.85rem] text-slate-500 dark:text-[#9aa8b8]">
             <p>
-              100% local via <code className="font-mono text-[0.85em]">child_process</code>.
+              100% local via{" "}
+              <code className="font-mono text-[0.85em]">child_process</code>.
               Você é responsável pelo conteúdo gerado por AI externo.
             </p>
           </footer>

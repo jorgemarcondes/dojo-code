@@ -35,28 +35,28 @@ Then open [http://localhost:3000](http://localhost:3000) (or whatever `PORT` you
 
 ## Workflow
 
-1. Paste a problem statement in the UI.
-2. Click **Gerar JSON** — copies `prompts/generate-problem.md` (plus your statement) to the clipboard.
-3. Paste that prompt into an external AI and ask for JSON only.
-4. Paste the AI JSON into the UI and click **Renderizar problema**.
-5. (Optional) Click **Gerar testes (copiar prompt)** — copies `prompts/generate-test-cases.md` plus the current problem/statement. Paste the AI `test_cases` JSON and click **Aplicar casos de teste** to attach them (updates a saved history row via `PUT`, or asks to save if none yet).
-6. Edit the TypeScript starter (stdin → stdout).
-7. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
+1. Click **Criar desafio** (header) to open the creation flow.
+2. Paste a desafio statement in the UI.
+3. Click **Gerar JSON** — copies `prompts/generate-problem.md` (plus your statement) to the clipboard.
+4. Paste that prompt into an external AI and ask for JSON only.
+5. Paste the AI JSON into the UI and click **Salvar desafio** — persists to the local library and auto-seeds a few initial `test_cases` from examples (or placeholders) when none are present.
+6. (Optional, later) Click **Gerar casos de teste** — copies `prompts/generate-test-cases.md` plus the current desafio/statement. Paste the AI `test_cases` JSON and click **Aplicar casos de teste** to attach more cases (updates a saved library row via `PUT`, or asks to save if none yet).
+7. Edit the TypeScript starter (stdin → stdout).
+8. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
 
 You can also click **Carregar exemplo Two Sum** to try the bundled `examples/two-sum.json` without an AI.
 
-The problem view lists attached test cases (count + input/expected). The sidebar shows each saved problem’s test-case count.
+**Dashboard** (sidebar) shows placeholder counts for saved desafios and test cases. **Minha biblioteca** lists saved desafios (with test-case counts); **Carregar** / **Excluir** manage entries.
 
 Use **Tema claro / Tema escuro** to toggle class-based light/dark mode (preference stored in `localStorage`).
 
-## Problem history
+## Biblioteca de desafios
 
-The left sidebar lists problems you save locally (always visible on page load):
+The left sidebar navigates **Dashboard** and **Minha biblioteca**:
 
-1. Render a problem (paste JSON or load the example).
-2. Click **Salvar no histórico**.
-3. Later, use **Carregar** to put the saved JSON back into the editor and re-render it.
-4. **Excluir** removes an entry.
+1. Create/save a desafio (paste JSON or load the example, then **Salvar desafio**).
+2. Later, open **Minha biblioteca** and use **Carregar** to put the saved JSON back into the editor.
+3. **Excluir** removes an entry.
 
 Persistence uses **sql.js** (pure-JS SQLite) on the server. The database file is written to:
 
