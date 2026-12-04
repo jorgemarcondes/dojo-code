@@ -654,7 +654,7 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <NinjaIcon className="brand-icon h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
                 <h1 className="brand-title m-0 font-bold tracking-tight">
-                  dojo-code
+                  Dojo code
                 </h1>
               </div>
               {view !== "workspace" ? (
