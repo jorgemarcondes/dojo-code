@@ -2,6 +2,7 @@ import type { Problem, RunResponse } from "@shared/types";
 import { useI18n } from "../i18n/context";
 import type { Theme } from "../lib/theme";
 import { btnGhost, btnPrimary, btnSm, preBlock } from "../ui";
+import AttemptTimer from "./AttemptTimer";
 import CodeEditor from "./CodeEditor";
 import ProblemPanel from "./ProblemPanel";
 import StatusMessage from "./StatusMessage";
@@ -14,10 +15,31 @@ type Props = {
   runStatusKind: "ok" | "error" | null;
   results: RunResponse | null;
   running: boolean;
+  savedId: number | null;
   onCodeChange: (value: string) => void;
   onRun: () => void;
   onOpenTestCases: () => void;
+  onOpenSettings: () => void;
 };
+
+function GearIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+    </svg>
+  );
+}
 
 export default function ChallengeWorkspace({
   problem,
@@ -27,9 +49,11 @@ export default function ChallengeWorkspace({
   runStatusKind,
   results,
   running,
+  savedId,
   onCodeChange,
   onRun,
   onOpenTestCases,
+  onOpenSettings,
 }: Props) {
   const { t } = useI18n();
 
@@ -39,17 +63,29 @@ export default function ChallengeWorkspace({
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-slate-200 bg-white dark:border-[#2a3441] dark:bg-[#171d25] lg:border-0 lg:border-r"
         aria-label={t("workspace.statementPane")}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-[#2a3441]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-[#2a3441]">
           <p className="m-0 text-[0.78rem] font-semibold uppercase tracking-wide text-slate-500 dark:text-[#9aa8b8]">
             {t("workspace.statement")}
           </p>
-          <button
-            type="button"
-            className={`${btnGhost} ${btnSm}`}
-            onClick={onOpenTestCases}
-          >
-            {t("workspace.addTestCases")}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AttemptTimer resetKey={savedId ?? problem.title} />
+            <button
+              type="button"
+              className={`${btnGhost} ${btnSm}`}
+              onClick={onOpenTestCases}
+            >
+              {t("workspace.addTestCases")}
+            </button>
+            <button
+              type="button"
+              className={`${btnGhost} ${btnSm} px-2`}
+              title={t("settings.openTitle")}
+              aria-label={t("settings.openTitle")}
+              onClick={onOpenSettings}
+            >
+              <GearIcon />
+            </button>
+          </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
           <ProblemPanel problem={problem} embedded />
