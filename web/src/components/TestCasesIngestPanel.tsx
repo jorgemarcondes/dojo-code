@@ -25,17 +25,17 @@ export default function TestCasesIngestPanel({
   return (
     <section className={panel} aria-labelledby="test-cases-ingest-title">
       <h2 id="test-cases-ingest-title" className={panelTitle}>
-        1b. Gerar / colar casos de teste
+        1b. Gerar casos de teste
       </h2>
       <p className="-mt-1.5 mb-3.5 text-[0.88rem] text-slate-500 dark:text-[#9aa8b8]">
-        Use o enunciado acima ou o problema já renderizado como contexto. O
-        prompt pede ao AI externo <strong>apenas</strong>{" "}
+        Use o enunciado acima ou o desafio já salvo como contexto. O prompt pede
+        ao AI externo <strong>apenas</strong>{" "}
         <code className="font-mono text-[0.9em]">test_cases</code> em JSON
-        válido.
+        válido. Use este fluxo para gerar mais casos depois de salvar.
       </p>
       <div className="flex flex-wrap gap-2.5">
         <button type="button" className={btnPrimary} onClick={onGenerate}>
-          Gerar testes (copiar prompt)
+          Gerar casos de teste
         </button>
       </div>
       <StatusMessage message={generateStatus} kind={generateStatusKind} />

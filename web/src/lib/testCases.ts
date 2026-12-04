@@ -1,4 +1,4 @@
-import type { TestCase } from "@shared/types";
+import type { Example, Problem, TestCase } from "@shared/types";
 
 export function extractTestCases(value: unknown): unknown[] {
   if (Array.isArray(value)) {
@@ -31,4 +31,65 @@ export function validateTestCases(cases: unknown[]): TestCase[] {
     }
     return { input: row.input, expected_output: row.expected_output };
   });
+}
+
+function fromExamples(examples: Example[] | undefined): TestCase[] {
+  if (!Array.isArray(examples)) return [];
+  return examples
+    .filter(
+      (ex) =>
+        ex &&
+        typeof ex.input === "string" &&
+        typeof ex.output === "string" &&
+        ex.input.trim() !== ""
+    )
+    .slice(0, 3)
+    .map((ex) => ({
+      input: ex.input,
+      expected_output: ex.output,
+    }));
+}
+
+/** Placeholder stdin/stdout pairs when the desafio has no examples yet. */
+function seededPlaceholders(): TestCase[] {
+  return [
+    { input: "1\n", expected_output: "1" },
+    { input: "2\n", expected_output: "2" },
+    { input: "0\n", expected_output: "0" },
+  ];
+}
+
+/**
+ * Ensure a desafio has a few initial test cases when saving.
+ * Keeps existing cases; otherwise maps examples → cases; otherwise seeds.
+ */
+export function ensureInitialTestCases(problem: Problem): {
+  problem: Problem;
+  seeded: boolean;
+  count: number;
+} {
+  const existing = Array.isArray(problem.test_cases)
+    ? problem.test_cases.filter(
+        (tc) =>
+          tc &&
+          typeof tc.input === "string" &&
+          typeof tc.expected_output === "string"
+      )
+    : [];
+
+  if (existing.length > 0) {
+    return {
+      problem: { ...problem, test_cases: existing },
+      seeded: false,
+      count: existing.length,
+    };
+  }
+
+  const fromEx = fromExamples(problem.examples);
+  const next = fromEx.length > 0 ? fromEx : seededPlaceholders();
+  return {
+    problem: { ...problem, test_cases: next },
+    seeded: true,
+    count: next.length,
+  };
 }

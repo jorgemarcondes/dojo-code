@@ -100,7 +100,8 @@ export default function ProblemPanel({ problem }: Props) {
       <div className="flex flex-col gap-2.5">
         {!n ? (
           <p className="text-[0.88rem] text-slate-500 dark:text-[#9aa8b8]">
-            Nenhum caso de teste ainda. Use a seção 1b para gerar/aplicar.
+            Nenhum caso de teste ainda. Use "Gerar casos de teste" para criar
+            mais.
           </p>
         ) : (
           testCases.map((tc, i) => (
