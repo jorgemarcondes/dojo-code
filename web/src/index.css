@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+/* Class-based dark mode (matches darkMode: 'class') */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Markdown HTML from marked — no React tree for utilities */
+.markdown p {
+  @apply my-2.5;
+}
+
+.markdown code {
+  @apply font-mono text-[0.88em] rounded-sm px-1.5 py-0.5 bg-slate-100 text-slate-800 dark:bg-[#0c1015] dark:text-slate-100;
+}
+
+.markdown pre {
+  @apply rounded-md border border-slate-200 bg-slate-100 p-3.5 overflow-x-auto dark:border-[#2a3441] dark:bg-[#0c1015];
+}
+
+.markdown pre code {
+  @apply bg-transparent p-0;
+}
