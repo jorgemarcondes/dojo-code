@@ -18,6 +18,8 @@ export type SavedProblemSummary = {
   completion_ms: number | null;
   /** Folder id, or null when at library root. */
   folder_id: number | null;
+  /** Position within its current container (root or folder). */
+  sort_order: number;
 };
 
 export type Folder = {
@@ -93,7 +95,8 @@ function ensureSchema(database: Database): void {
       content TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       completion_ms INTEGER,
-      folder_id INTEGER
+      folder_id INTEGER,
+      sort_order INTEGER NOT NULL DEFAULT 0
     )
   `);
   if (!tableHasColumn(database, "problems", "completion_ms")) {
@@ -101,6 +104,38 @@ function ensureSchema(database: Database): void {
   }
   if (!tableHasColumn(database, "problems", "folder_id")) {
     database.run("ALTER TABLE problems ADD COLUMN folder_id INTEGER");
+  }
+  if (!tableHasColumn(database, "problems", "sort_order")) {
+    database.run(
+      "ALTER TABLE problems ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"
+    );
+    normalizeProblemSortOrder(database);
+  }
+}
+
+function containerKey(folderId: number | null): string {
+  return folderId == null ? "root" : `folder:${folderId}`;
+}
+
+function normalizeProblemSortOrder(database: Database): void {
+  const result = database.exec(
+    "SELECT id, folder_id FROM problems ORDER BY datetime(created_at) DESC, id DESC"
+  );
+  if (!result.length) return;
+
+  const folderIdIndex = result[0].columns.indexOf("folder_id");
+  const idIndex = result[0].columns.indexOf("id");
+  const nextOrder = new Map<string, number>();
+
+  for (const row of result[0].values) {
+    const folderId = parseFolderId(row[folderIdIndex]);
+    const key = containerKey(folderId);
+    const order = nextOrder.get(key) ?? 0;
+    database.run("UPDATE problems SET sort_order = ? WHERE id = ?", [
+      order,
+      Number(row[idIndex]),
+    ]);
+    nextOrder.set(key, order + 1);
   }
 }
 
@@ -216,10 +251,26 @@ export async function updateFolder(
 
 export async function deleteFolder(id: number): Promise<boolean> {
   const database = await getDb();
-  // Move challenges back to root before deleting the folder
-  database.run("UPDATE problems SET folder_id = NULL WHERE folder_id = ?", [
-    id,
-  ]);
+  // Move challenges back to root before deleting the folder, preserving their
+  // relative order by appending them to the end of the root list.
+  const movedStmt = database.prepare(
+    "SELECT id FROM problems WHERE folder_id = ? ORDER BY sort_order ASC, id ASC"
+  );
+  movedStmt.bind([id]);
+  const movedIds: number[] = [];
+  while (movedStmt.step()) {
+    movedIds.push(Number(movedStmt.getAsObject().id));
+  }
+  movedStmt.free();
+
+  let nextRootOrder = await getNextProblemSortOrder(database, null);
+  movedIds.forEach((problemId) => {
+    database.run(
+      "UPDATE problems SET folder_id = NULL, sort_order = ? WHERE id = ?",
+      [nextRootOrder, problemId]
+    );
+    nextRootOrder += 1;
+  });
   database.run("DELETE FROM folders WHERE id = ?", [id]);
   const changes = database.getRowsModified();
   await persist();
@@ -229,7 +280,13 @@ export async function deleteFolder(id: number): Promise<boolean> {
 export async function listProblems(): Promise<SavedProblemSummary[]> {
   const database = await getDb();
   const result = database.exec(
-    "SELECT id, title, content, created_at, completion_ms, folder_id FROM problems ORDER BY datetime(created_at) DESC, id DESC"
+    `SELECT id, title, content, created_at, completion_ms, folder_id, sort_order
+     FROM problems
+     ORDER BY
+       CASE WHEN folder_id IS NULL THEN 0 ELSE 1 END ASC,
+       COALESCE(folder_id, 0) ASC,
+       sort_order ASC,
+       id ASC`
   );
   if (!result.length) return [];
 
@@ -247,8 +304,24 @@ export async function listProblems(): Promise<SavedProblemSummary[]> {
       test_case_count: countTestCases(content),
       completion_ms: parseCompletionMs(record.completion_ms),
       folder_id: parseFolderId(record.folder_id),
+      sort_order: Number(record.sort_order ?? 0),
     };
   });
+}
+
+async function getNextProblemSortOrder(
+  database: Database,
+  folderId: number | null
+): Promise<number> {
+  const stmt = database.prepare(
+    `SELECT COALESCE(MAX(sort_order), -1) AS max_order
+     FROM problems
+     WHERE (? IS NULL AND folder_id IS NULL) OR folder_id = ?`
+  );
+  stmt.bind([folderId, folderId]);
+  const maxOrder = stmt.step() ? Number(stmt.getAsObject().max_order ?? -1) : -1;
+  stmt.free();
+  return maxOrder + 1;
 }
 
 export async function setProblemFolder(
@@ -270,14 +343,66 @@ export async function setProblemFolder(
   }
   exists.free();
 
-  database.run("UPDATE problems SET folder_id = ? WHERE id = ?", [
+  const nextOrder = await getNextProblemSortOrder(database, folderId);
+  database.run("UPDATE problems SET folder_id = ?, sort_order = ? WHERE id = ?", [
     folderId,
+    nextOrder,
     id,
   ]);
   await persist();
 
   const list = await listProblems();
   return list.find((p) => p.id === id) ?? null;
+}
+
+export async function reorderProblemsInContainer(
+  folderId: number | null,
+  orderedIds: number[]
+): Promise<SavedProblemSummary[]> {
+  const database = await getDb();
+  if (!orderedIds.length) {
+    return listProblems();
+  }
+
+  const seen = new Set<number>();
+  const uniqueIds = orderedIds.filter((id) => {
+    if (!Number.isInteger(id) || id < 1 || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  if (uniqueIds.length !== orderedIds.length) {
+    throw new Error("ordered_ids must contain unique positive integers");
+  }
+
+  const stmt = database.prepare(
+    `SELECT id
+     FROM problems
+     WHERE (? IS NULL AND folder_id IS NULL) OR folder_id = ?
+     ORDER BY sort_order ASC, id ASC`
+  );
+  stmt.bind([folderId, folderId]);
+  const currentIds: number[] = [];
+  while (stmt.step()) {
+    currentIds.push(Number(stmt.getAsObject().id));
+  }
+  stmt.free();
+
+  if (currentIds.length !== uniqueIds.length) {
+    throw new Error("ordered_ids must include every problem in the target container");
+  }
+  if (currentIds.some((id) => !seen.has(id))) {
+    throw new Error("ordered_ids must match the target container");
+  }
+
+  uniqueIds.forEach((problemId, index) => {
+    database.run("UPDATE problems SET sort_order = ? WHERE id = ?", [
+      index,
+      problemId,
+    ]);
+  });
+
+  await persist();
+  return listProblems();
 }
 
 export async function getProblem(id: number): Promise<SavedProblem | null> {
@@ -310,10 +435,11 @@ export async function saveProblem(
   content: string
 ): Promise<SavedProblem> {
   const database = await getDb();
-  database.run("INSERT INTO problems (title, content) VALUES (?, ?)", [
-    title,
-    content,
-  ]);
+  const nextOrder = await getNextProblemSortOrder(database, null);
+  database.run(
+    "INSERT INTO problems (title, content, sort_order) VALUES (?, ?, ?)",
+    [title, content, nextOrder]
+  );
   const idRow = database.exec("SELECT last_insert_rowid() AS id");
   const id = Number(idRow[0]?.values[0]?.[0]);
   await persist();

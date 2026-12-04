@@ -12,6 +12,7 @@ import {
   listProblems,
   markProblemCompletion,
   moveProblemToFolder,
+  reorderProblems,
   runTests,
   updateProblem,
   type Folder,
@@ -202,13 +203,37 @@ export default function App() {
       const saved = await moveProblemToFolder(problemId, folderId);
       setProblems((prev) =>
         prev.map((p) =>
-          p.id === saved.id ? { ...p, folder_id: saved.folder_id ?? null } : p
+          p.id === saved.id
+            ? {
+                ...p,
+                folder_id: saved.folder_id ?? null,
+                sort_order: saved.sort_order ?? p.sort_order,
+              }
+            : p
         )
       );
       setHistoryStatus({ message: t("status.challengeMoved"), kind: "ok" });
     } catch (err) {
       setHistoryStatus({
         message: t("status.challengeMoveFailed", {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+        kind: "error",
+      });
+    }
+  }
+
+  async function handleReorderProblems(
+    folderId: number | null,
+    orderedIds: number[]
+  ) {
+    try {
+      const nextProblems = await reorderProblems(folderId, orderedIds);
+      setProblems(nextProblems);
+      setHistoryStatus({ message: t("status.challengeReordered"), kind: "ok" });
+    } catch (err) {
+      setHistoryStatus({
+        message: t("status.challengeReorderFailed", {
           error: err instanceof Error ? err.message : String(err),
         }),
         kind: "error",
@@ -743,9 +768,8 @@ export default function App() {
           onRefresh={() => void refreshHistory()}
           onCreateFolder={() => void handleCreateFolder()}
           onDeleteFolder={(folderId) => void handleDeleteFolder(folderId)}
-          onMoveProblem={(problemId, folderId) =>
-            void handleMoveProblem(problemId, folderId)
-          }
+          onMoveProblem={handleMoveProblem}
+          onReorderProblems={handleReorderProblems}
         />
 
         <div

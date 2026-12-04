@@ -9,6 +9,8 @@ export type SavedProblemSummary = {
   completion_ms?: number | null;
   /** Folder id, or null/undefined when at library root. */
   folder_id?: number | null;
+  /** Position within its current container (root or folder). */
+  sort_order?: number;
 };
 
 export type Folder = {
@@ -114,6 +116,23 @@ export async function moveProblemToFolder(
   const data = (await res.json()) as SavedProblemSummary & { error?: string };
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
+}
+
+export async function reorderProblems(
+  folderId: number | null,
+  orderedIds: number[]
+): Promise<SavedProblemSummary[]> {
+  const res = await fetch("/api/problems/reorder", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ folder_id: folderId, ordered_ids: orderedIds }),
+  });
+  const data = (await res.json()) as {
+    problems?: SavedProblemSummary[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return Array.isArray(data.problems) ? data.problems : [];
 }
 
 export async function getProblem(id: number): Promise<SavedProblem> {

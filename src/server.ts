@@ -11,6 +11,7 @@ import {
   getProblem,
   listFolders,
   listProblems,
+  reorderProblemsInContainer,
   saveProblem,
   setProblemCompletion,
   setProblemFolder,
@@ -241,6 +242,46 @@ app.patch("/api/problems/:id/folder", async (req, res) => {
     console.error(err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Failed to move problem",
+    });
+  }
+});
+
+app.patch("/api/problems/reorder", async (req, res) => {
+  try {
+    const body = req.body as {
+      folder_id?: unknown;
+      ordered_ids?: unknown;
+    };
+
+    let folderId: number | null = null;
+    if (body.folder_id === null || body.folder_id === undefined) {
+      folderId = null;
+    } else {
+      const n = Number(body.folder_id);
+      if (!Number.isInteger(n) || n < 1) {
+        res.status(400).json({ error: "folder_id must be a positive integer or null" });
+        return;
+      }
+      folderId = n;
+    }
+
+    if (!Array.isArray(body.ordered_ids)) {
+      res.status(400).json({ error: "ordered_ids must be an array" });
+      return;
+    }
+
+    const orderedIds = body.ordered_ids.map((value) => Number(value));
+    if (orderedIds.some((id) => !Number.isInteger(id) || id < 1)) {
+      res.status(400).json({ error: "ordered_ids must contain positive integers" });
+      return;
+    }
+
+    const problems = await reorderProblemsInContainer(folderId, orderedIds);
+    res.json({ problems });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to reorder problems",
     });
   }
 });
