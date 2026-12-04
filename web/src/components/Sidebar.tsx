@@ -10,6 +10,7 @@ import type { Folder, SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { formatElapsed } from "../lib/format";
 import { btnGhost, btnSm } from "../ui";
+import FolderSettingsModal from "./FolderSettingsModal";
 import StatusMessage from "./StatusMessage";
 
 export type AppView = "dashboard" | "library" | "workspace";
@@ -23,7 +24,15 @@ type Props = {
   statusKind: "ok" | "error" | null;
   onRefresh: () => void;
   onCreateFolder: () => void;
-  onDeleteFolder: (folderId: number) => void;
+  folderSettingsStatus: string;
+  folderSettingsStatusKind: "ok" | "error" | null;
+  folderSettingsSaving: boolean;
+  onRenameFolder: (folderId: number, name: string) => void;
+  onMoveFolder: (folderId: number, direction: "up" | "down") => void;
+  onDeleteFolder: (
+    folderId: number,
+    mode: "delete-challenges" | "move-to-root"
+  ) => void;
   onMoveProblem: (problemId: number, folderId: number | null) => Promise<void> | void;
   onReorderProblems: (folderId: number | null, orderedIds: number[]) => Promise<void> | void;
 };
@@ -96,7 +105,7 @@ function ChevronIcon({ open }: { open: boolean }) {
   );
 }
 
-function TrashIcon() {
+function GearIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -109,7 +118,8 @@ function TrashIcon() {
       className="h-3 w-3"
       aria-hidden="true"
     >
-      <path d="M3 4.5h10M6 4.5V3.5h4v1M5 4.5l.5 8h5l.5-8" />
+      <path d="M6.3 2.5h3.4l.35 1.48 1.32.55 1.3-.77 1.7 1.7-.77 1.3.55 1.32 1.48.35v3.4l-1.48.35-.55 1.32.77 1.3-1.7 1.7-1.3-.77-1.32.55-.35 1.48H6.3l-.35-1.48-1.32-.55-1.3.77-1.7-1.7.77-1.3-.55-1.32L1.37 9.9V6.5l1.48-.35.55-1.32-.77-1.3 1.7-1.7 1.3.77 1.32-.55.35-1.48Z" />
+      <path d="M8 10.5A2.5 2.5 0 1 0 8 5.5a2.5 2.5 0 0 0 0 5Z" />
     </svg>
   );
 }
@@ -206,6 +216,11 @@ export default function Sidebar({
   statusKind,
   onRefresh,
   onCreateFolder,
+  folderSettingsStatus,
+  folderSettingsStatusKind,
+  folderSettingsSaving,
+  onRenameFolder,
+  onMoveFolder,
   onDeleteFolder,
   onMoveProblem,
   onReorderProblems,
@@ -217,6 +232,7 @@ export default function Sidebar({
 
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
+  const [settingsFolderId, setSettingsFolderId] = useState<number | null>(null);
 
   const folderIdSet = useMemo(
     () => new Set(folders.map((f) => f.id)),
@@ -245,6 +261,12 @@ export default function Sidebar({
     }
     return map;
   }, [folders, problems]);
+
+  const settingsFolder =
+    folders.find((folder) => folder.id === settingsFolderId) ?? null;
+  const settingsFolderIndex = settingsFolder
+    ? folders.findIndex((folder) => folder.id === settingsFolder.id)
+    : -1;
 
   function isFolderOpen(folderId: number): boolean {
     return collapsed[folderId] !== true;
@@ -451,10 +473,10 @@ export default function Sidebar({
                   onDrop={(event) => handleDropOnFolder(event, folder.id)}
                   aria-label={t("nav.dropOnFolder")}
                 >
-                  <div className="flex items-center gap-1 px-1.5 py-1.5">
+                  <div className="flex items-center gap-0.5 px-1 py-1">
                     <button
                       type="button"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-200/70 dark:text-[#9aa8b8] dark:hover:bg-[#1a222c]"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-200/70 dark:text-[#9aa8b8] dark:hover:bg-[#1a222c]"
                       title={
                         open ? t("nav.collapseFolder") : t("nav.expandFolder")
                       }
@@ -468,7 +490,7 @@ export default function Sidebar({
                     </button>
                     <button
                       type="button"
-                      className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left text-[0.85rem] font-semibold text-slate-800 hover:bg-slate-200/50 dark:text-[#e7ecf2] dark:hover:bg-[#1a222c]"
+                      className="min-w-0 flex-1 truncate rounded px-1 py-0.5 text-left text-[0.84rem] font-semibold text-slate-800 hover:bg-slate-200/50 dark:text-[#e7ecf2] dark:hover:bg-[#1a222c]"
                       onClick={() => toggleFolder(folder.id)}
                     >
                       {folder.name}
@@ -478,16 +500,16 @@ export default function Sidebar({
                     </button>
                     <button
                       type="button"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-dojo-danger dark:text-[#6b7785] dark:hover:bg-[#1a222c] dark:hover:text-dojo-danger"
-                      title={t("nav.deleteFolder")}
-                      aria-label={t("nav.deleteFolder")}
-                      onClick={() => onDeleteFolder(folder.id)}
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:text-[#6b7785] dark:hover:bg-[#1a222c] dark:hover:text-[#e7ecf2]"
+                      title={t("nav.folderSettings")}
+                      aria-label={t("nav.folderSettings")}
+                      onClick={() => setSettingsFolderId(folder.id)}
                     >
-                      <TrashIcon />
+                      <GearIcon />
                     </button>
                   </div>
                   {open ? (
-                    <ul className="m-0 flex list-none flex-col gap-2 px-2 pb-2 pt-0">
+                    <ul className="m-0 flex list-none flex-col gap-1.5 px-2 pb-2 pt-0">
                       <DropIndicator
                         active={dragOverTarget === `${dropKey}:index:0`}
                         onDragOver={(event) =>
@@ -610,6 +632,39 @@ export default function Sidebar({
               </ul>
             </div>
           </div>
+
+          <FolderSettingsModal
+            open={settingsFolder != null}
+            folder={settingsFolder}
+            canMoveUp={settingsFolderIndex > 0}
+            canMoveDown={
+              settingsFolderIndex !== -1 && settingsFolderIndex < folders.length - 1
+            }
+            status={folderSettingsStatus}
+            statusKind={folderSettingsStatusKind}
+            saving={folderSettingsSaving}
+            onClose={() => setSettingsFolderId(null)}
+            onRename={(name) => {
+              if (settingsFolder) {
+                onRenameFolder(settingsFolder.id, name);
+              }
+            }}
+            onMoveUp={() => {
+              if (settingsFolder) {
+                onMoveFolder(settingsFolder.id, "up");
+              }
+            }}
+            onMoveDown={() => {
+              if (settingsFolder) {
+                onMoveFolder(settingsFolder.id, "down");
+              }
+            }}
+            onDelete={(mode) => {
+              if (settingsFolder) {
+                onDeleteFolder(settingsFolder.id, mode);
+              }
+            }}
+          />
 
           {empty ? (
             <p className="mt-2 text-[0.85rem] text-slate-500 dark:text-[#9aa8b8]">
