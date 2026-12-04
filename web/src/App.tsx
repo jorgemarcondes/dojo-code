@@ -17,6 +17,7 @@ import ChallengeWorkspace, {
 } from "./components/ChallengeWorkspace";
 import CreateChallengeModal from "./components/CreateChallengeModal";
 import DashboardView from "./components/DashboardView";
+import NinjaIcon from "./components/NinjaIcon";
 import ProfileMenu from "./components/ProfileMenu";
 import Sidebar, { type AppView } from "./components/Sidebar";
 import TestCasesModal from "./components/TestCasesModal";
@@ -651,14 +652,7 @@ export default function App() {
           <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-3">
-                <img
-                  src="/ninja.svg"
-                  alt=""
-                  width={28}
-                  height={28}
-                  className="brand-icon h-7 w-7 shrink-0 sm:h-8 sm:w-8"
-                  aria-hidden="true"
-                />
+                <NinjaIcon className="brand-icon h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
                 <h1 className="brand-title m-0 font-bold tracking-tight">
                   dojo-code
                 </h1>
