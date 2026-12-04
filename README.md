@@ -39,22 +39,20 @@ Then open [http://localhost:3000](http://localhost:3000) (or whatever `PORT` you
 2. Paste a desafio statement in the UI.
 3. Click **Gerar JSON** — copies `prompts/generate-problem.md` (plus your statement) to the clipboard.
 4. Paste that prompt into an external AI and ask for JSON only.
-5. Paste the AI JSON into the UI and click **Salvar desafio** — persists to the local library and auto-seeds a few initial `test_cases` from examples (or placeholders) when none are present.
+5. Paste the AI JSON into the UI and click **Salvar desafio** — persists to the local library. If `test_cases` is empty, up to three cases are taken from the desafio’s own `examples` field (no bundled sample / placeholders).
 6. (Optional, later) Click **Gerar casos de teste** — copies `prompts/generate-test-cases.md` plus the current desafio/statement. Paste the AI `test_cases` JSON and click **Aplicar casos de teste** to attach more cases (updates a saved library row via `PUT`, or asks to save if none yet).
 7. Edit the TypeScript starter (stdin → stdout).
 8. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
 
-You can also click **Carregar exemplo Two Sum** to try the bundled `examples/two-sum.json` without an AI.
-
 **Dashboard** (sidebar) shows placeholder counts for saved desafios and test cases. **Minha biblioteca** lists saved desafios (with test-case counts); **Carregar** / **Excluir** manage entries.
 
-Use **Tema claro / Tema escuro** to toggle class-based light/dark mode (preference stored in `localStorage`).
+Use the top-right **profile** menu for theme (class-based dark mode, `sessionStorage`) and language **EN** (default) / **PT** (`sessionStorage`).
 
 ## Biblioteca de desafios
 
 The left sidebar navigates **Dashboard** and **Minha biblioteca**:
 
-1. Create/save a desafio (paste JSON or load the example, then **Salvar desafio**).
+1. Create/save a desafio (paste JSON, then **Salvar desafio**).
 2. Later, open **Minha biblioteca** and use **Carregar** to put the saved JSON back into the editor.
 3. **Excluir** removes an entry.
 
