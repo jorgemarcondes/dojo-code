@@ -39,12 +39,6 @@ export async function copyPromptWithContext(
   await navigator.clipboard.writeText(prompt);
 }
 
-export async function fetchTwoSumExample(): Promise<Problem> {
-  const res = await fetch("/api/example/two-sum");
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as Problem;
-}
-
 export async function listProblems(): Promise<SavedProblemSummary[]> {
   const res = await fetch("/api/problems");
   const data = (await res.json()) as {

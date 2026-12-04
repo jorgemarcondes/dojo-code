@@ -4,6 +4,7 @@ dist/
 .DS_Store
 .env
 .env.*
+.tools/
 
 # Local sql.js SQLite store (default: data/problems.db)
 *.db

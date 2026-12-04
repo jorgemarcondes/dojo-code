@@ -35,28 +35,21 @@ Then open [http://localhost:3000](http://localhost:3000) (or whatever `PORT` you
 
 ## Workflow
 
-1. Paste a problem statement in the UI.
-2. Click **Gerar JSON** — copies `prompts/generate-problem.md` (plus your statement) to the clipboard.
-3. Paste that prompt into an external AI and ask for JSON only.
-4. Paste the AI JSON into the UI and click **Renderizar problema**.
-5. (Optional) Click **Gerar testes (copiar prompt)** — copies `prompts/generate-test-cases.md` plus the current problem/statement. Paste the AI `test_cases` JSON and click **Aplicar casos de teste** to attach them (updates a saved history row via `PUT`, or asks to save if none yet).
-6. Edit the TypeScript starter (stdin → stdout).
-7. Click **Rodar testes** — the local Express server writes a temp file and runs each `test_cases` entry via `child_process` (3s timeout per case).
+1. Click **Criar desafio** (header) to open the **create modal** (statement → Gerar JSON → paste JSON → Salvar desafio).
+2. On save (atomic): the desafio is added to **Minha biblioteca** and the app navigates to `/challenges/:id`, opening that desafio’s workspace immediately. If `test_cases` is empty, up to three cases come from the desafio’s own `examples` field (no bundled sample).
+3. Click a desafio in the sidebar (or open `/challenges/:id`) → LeetCode-style split view: scrollable statement (left) + CodeMirror TypeScript editor (right). No generate/save controls on this screen. The sidebar highlights the challenge that matches the URL; browser back/forward updates the selection.
+4. In the workspace, **Adicionar casos de teste** opens the existing generate/apply test-cases flow (modal). Paste AI `test_cases` JSON and apply (updates via `PUT` when already saved).
+5. Click **Rodar testes** — local Express runs each case via `child_process` (3s timeout).
 
-You can also click **Carregar exemplo Two Sum** to try the bundled `examples/two-sum.json` without an AI.
+**Dashboard** shows challenge/test-case counts. Use the top-right **profile** menu for theme (`sessionStorage`) and language **EN** / **PT** (`sessionStorage`).
 
-The problem view lists attached test cases (count + input/expected). The sidebar shows each saved problem’s test-case count.
+## Biblioteca de desafios
 
-Use **Tema claro / Tema escuro** to toggle class-based light/dark mode (preference stored in `localStorage`).
+The left sidebar navigates **Dashboard** and **Minha biblioteca**:
 
-## Problem history
-
-The left sidebar lists problems you save locally (always visible on page load):
-
-1. Render a problem (paste JSON or load the example).
-2. Click **Salvar no histórico**.
-3. Later, use **Carregar** to put the saved JSON back into the editor and re-render it.
-4. **Excluir** removes an entry.
+1. Create/save a desafio (paste JSON, then **Salvar desafio**).
+2. Later, open **Minha biblioteca** and use **Carregar** to put the saved JSON back into the editor.
+3. **Excluir** removes an entry.
 
 Persistence uses **sql.js** (pure-JS SQLite) on the server. The database file is written to:
 
