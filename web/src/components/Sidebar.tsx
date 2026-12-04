@@ -10,6 +10,7 @@ import type { Folder, SavedProblemSummary } from "../api/client";
 import { useI18n } from "../i18n/context";
 import { formatElapsed } from "../lib/format";
 import { btnGhost, btnSm } from "../ui";
+import ConfirmChallengeMoveModal from "./ConfirmChallengeMoveModal";
 import FolderSettingsModal from "./FolderSettingsModal";
 import StatusMessage from "./StatusMessage";
 
@@ -35,6 +36,13 @@ type Props = {
   ) => void;
   onMoveProblem: (problemId: number, folderId: number | null) => Promise<void> | void;
   onReorderProblems: (folderId: number | null, orderedIds: number[]) => Promise<void> | void;
+};
+
+type PendingMove = {
+  problemId: number;
+  sourceFolderName: string | null;
+  destinationFolderId: number;
+  destinationFolderName: string | null;
 };
 
 const navItem =
@@ -233,6 +241,7 @@ export default function Sidebar({
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
   const [settingsFolderId, setSettingsFolderId] = useState<number | null>(null);
+  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
 
   const folderIdSet = useMemo(
     () => new Set(folders.map((f) => f.id)),
@@ -385,6 +394,22 @@ export default function Sidebar({
     if (problemId == null) return;
     const current = problems.find((p) => p.id === problemId);
     if (!current || problemFolderId(current) === folderId) return;
+
+    const sourceFolderId = problemFolderId(current);
+    if (sourceFolderId != null) {
+      const sourceFolder =
+        folders.find((folder) => folder.id === sourceFolderId) ?? null;
+      const destinationFolder =
+        folders.find((folder) => folder.id === folderId) ?? null;
+      setPendingMove({
+        problemId,
+        sourceFolderName: sourceFolder?.name ?? null,
+        destinationFolderId: folderId,
+        destinationFolderName: destinationFolder?.name ?? null,
+      });
+      return;
+    }
+
     onMoveProblem(problemId, folderId);
   }
 
@@ -399,6 +424,10 @@ export default function Sidebar({
   }
 
   const rootDropActive = dragOverTarget === "root";
+  const pendingMoveProblem =
+    pendingMove != null
+      ? problems.find((problem) => problem.id === pendingMove.problemId) ?? null
+      : null;
 
   return (
     <aside
@@ -649,6 +678,22 @@ export default function Sidebar({
               if (settingsFolder) {
                 void handleMoveFolderProblemInModal(settingsFolder.id, problemId, direction);
               }
+            }}
+          />
+
+          <ConfirmChallengeMoveModal
+            open={pendingMove != null}
+            challengeTitle={pendingMoveProblem?.title ?? t("moveConfirm.defaultChallenge")}
+            sourceFolderName={pendingMove?.sourceFolderName}
+            destinationFolderName={pendingMove?.destinationFolderName}
+            onCancel={() => setPendingMove(null)}
+            onConfirm={() => {
+              if (!pendingMove) return;
+              void onMoveProblem(
+                pendingMove.problemId,
+                pendingMove.destinationFolderId
+              );
+              setPendingMove(null);
             }}
           />
 
