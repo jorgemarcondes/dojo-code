@@ -77,6 +77,36 @@
           <p id="render-status" class="status" role="status"></p>
         </section>
 
+        <section class="panel" aria-labelledby="test-cases-ingest-title">
+          <h2 id="test-cases-ingest-title">1b. Gerar / colar casos de teste</h2>
+          <p class="panel-hint">
+            Use o enunciado acima ou o problema já renderizado como contexto.
+            O prompt pede ao AI externo <strong>apenas</strong>
+            <code>test_cases</code> em JSON válido.
+          </p>
+          <div class="actions">
+            <button type="button" id="btn-generate-tests" class="btn primary">
+              Gerar testes (copiar prompt)
+            </button>
+          </div>
+          <p id="generate-tests-status" class="status" role="status"></p>
+
+          <label class="field-label" for="test-cases-input"
+            >JSON de casos de teste (resposta do AI)</label
+          >
+          <textarea
+            id="test-cases-input"
+            rows="8"
+            placeholder='Cole { "test_cases": [ { "input": "...", "expected_output": "..." } ] } e clique em "Aplicar casos de teste".'
+          ></textarea>
+          <div class="actions">
+            <button type="button" id="btn-apply-tests" class="btn primary">
+              Aplicar casos de teste
+            </button>
+          </div>
+          <p id="apply-tests-status" class="status" role="status"></p>
+        </section>
+
         <section class="panel problem-panel hidden" id="problem-panel" aria-labelledby="problem-title">
           <div class="problem-meta">
             <h2 id="problem-title"></h2>
@@ -89,6 +119,12 @@
 
           <h3>Exemplos</h3>
           <div id="problem-examples"></div>
+
+          <h3 id="problem-tests-heading">
+            Casos de teste
+            <span id="problem-tests-count" class="tests-count"></span>
+          </h3>
+          <div id="problem-tests" class="test-cases-list"></div>
 
           <p id="problem-notes" class="notes hidden"></p>
           <p class="signature">
