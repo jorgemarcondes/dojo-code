@@ -11,7 +11,19 @@ The user will paste a problem statement (any language). Your job:
    - reads **stdin**
    - writes the answer to **stdout**
    - leaves a clear place for the user to implement the solution
-5. Output **JSON only** — no markdown fences, no commentary before or after the object.
+5. Output **strictly valid JSON only** — see rules below.
+
+## Output rules (strict — read carefully)
+
+Your entire reply must be a single JSON object that `JSON.parse` accepts with no preprocessing.
+
+- **No markdown fences** — do not wrap the output in \`\`\`json or \`\`\`.
+- **No commentary** before or after the object — no prose, no headings, no explanations outside the JSON.
+- **Escape every double quote inside a string value as `\"`**.  
+  Common failure mode: explanations like `The answer is "abc"` break the JSON. Write `The answer is \"abc\"` instead.
+- **Escape newlines inside strings as `\n`** (and tabs as `\t`). Do not put raw line breaks inside a JSON string value.
+- Escape backslashes as `\\` when they appear in string content.
+- Match the **exact field names** below — do not rename, omit required fields, or invent alternate shapes.
 
 ## Required JSON shape
 
@@ -25,7 +37,7 @@ The user will paste a problem statement (any language). Your job:
     {
       "input": "stdin sample",
       "output": "stdout sample",
-      "explanation": "optional"
+      "explanation": "optional — escape inner quotes as \\\""
     }
   ],
   "test_cases": [
@@ -42,6 +54,20 @@ The user will paste a problem statement (any language). Your job:
 }
 ```
 
+### Field checklist (app expects these exact names)
+
+| Field | Required | Notes |
+|-------|----------|--------|
+| `title` | yes | string |
+| `difficulty` | yes | `Easy`, `Medium`, `Hard`, or `Custom` |
+| `description` | yes | Markdown string; escape quotes/newlines |
+| `constraints` | yes | array of strings |
+| `examples` | yes | array of `{ input, output, explanation? }` |
+| `test_cases` | yes | array of `{ input, expected_output }` |
+| `starter_code.typescript` | yes | full TS source as one string |
+| `function_signature` | yes | string |
+| `notes` | optional | string |
+
 ## I/O contract (critical)
 
 - Each `test_cases[].input` is fed to the program as **stdin**.
@@ -53,9 +79,8 @@ The user will paste a problem statement (any language). Your job:
 
 ## After the user pastes their problem
 
-Convert the statement below into a single JSON object that validates against dojo-code's `schema.json`.
+Convert the statement below into a single JSON object that validates against dojo-code's `schema.json`. Remember: raw quotes in `explanation`, `description`, or `notes` are the #1 cause of parse failures — always use `\"`.
 
 ---
 
 USER PROBLEM STATEMENT:
-

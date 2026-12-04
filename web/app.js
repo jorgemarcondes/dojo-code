@@ -22,6 +22,79 @@ function setStatus(el, message, kind) {
   if (kind) el.classList.add(kind);
 }
 
+/**
+ * Best-effort fix for common AI-generated JSON issues:
+ * markdown fences, junk outside the outermost object, and
+ * unescaped double quotes inside string values.
+ * @param {string} text
+ * @returns {string}
+ */
+function sanitizeAiJson(text) {
+  let s = String(text).trim();
+
+  // Strip markdown fences (```json ... ``` or ``` ... ```)
+  const fence = s.match(/^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```\s*$/i);
+  if (fence) {
+    s = fence[1].trim();
+  } else if (s.startsWith("```")) {
+    s = s.replace(/^```(?:json)?\s*\r?\n?/i, "").replace(/\r?\n?```\s*$/i, "").trim();
+  }
+
+  // Keep only the outermost {...} if there is leading/trailing junk
+  const firstBrace = s.indexOf("{");
+  const lastBrace = s.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    s = s.slice(firstBrace, lastBrace + 1);
+  }
+
+  // Escape bare " inside string values when they are not structural closers
+  let out = "";
+  let inString = false;
+  let escapeNext = false;
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+
+    if (escapeNext) {
+      out += ch;
+      escapeNext = false;
+      continue;
+    }
+
+    if (ch === "\\" && inString) {
+      out += ch;
+      escapeNext = true;
+      continue;
+    }
+
+    if (ch === '"') {
+      if (!inString) {
+        inString = true;
+        out += ch;
+        continue;
+      }
+
+      // Inside a string: is this the real closer, or a bare quote?
+      let j = i + 1;
+      while (j < s.length && /\s/.test(s[j])) j++;
+      const next = j < s.length ? s[j] : "";
+      // Structural continuation after a closing quote: , } ] : (or end)
+      if (next === "" || next === "," || next === "}" || next === "]" || next === ":") {
+        inString = false;
+        out += ch;
+      } else {
+        // Likely a literal quote inside the value — escape it
+        out += '\\"';
+      }
+      continue;
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
 function escapeHtml(text) {
   return String(text)
     .replaceAll("&", "&amp;")
@@ -195,8 +268,14 @@ $("btn-render").addEventListener("click", () => {
     setStatus(renderStatus, "Cole um JSON de problema primeiro.", "error");
     return;
   }
+
   try {
-    const problem = JSON.parse(raw);
+    let problem;
+    try {
+      problem = JSON.parse(raw);
+    } catch {
+      problem = JSON.parse(sanitizeAiJson(raw));
+    }
     if (!problem.title || !Array.isArray(problem.test_cases)) {
       throw new Error("JSON precisa de title e test_cases");
     }
@@ -205,7 +284,7 @@ $("btn-render").addEventListener("click", () => {
   } catch (err) {
     setStatus(
       renderStatus,
-      `JSON inválido: ${err instanceof Error ? err.message : String(err)}`,
+      `JSON inválido: ${err instanceof Error ? err.message : String(err)}. Corrija aspas não escapadas (ex.: \\" dentro de strings) ou use o botão de exemplo.`,
       "error"
     );
   }
