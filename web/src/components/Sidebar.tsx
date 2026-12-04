@@ -109,23 +109,22 @@ export default function Sidebar({
               return (
                 <li
                   key={item.id}
-                  className="flex flex-col gap-1.5 rounded-md border border-slate-200 bg-white p-2.5 dark:border-[#2a3441] dark:bg-[#0c1015]"
+                  className="flex flex-col gap-1.5 rounded-md border border-slate-200 bg-white p-2.5 transition hover:border-dojo-accent/50 dark:border-[#2a3441] dark:bg-[#0c1015] dark:hover:border-dojo-accent/40"
                   data-id={String(item.id)}
                 >
-                  <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
-                    {item.title}
-                  </p>
-                  <p className="m-0 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]">
-                    {meta}
-                  </p>
+                  <button
+                    type="button"
+                    className="m-0 w-full cursor-pointer border-0 bg-transparent p-0 text-left"
+                    onClick={() => onLoad(item.id)}
+                  >
+                    <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
+                      {item.title}
+                    </p>
+                    <p className="m-0 mt-1 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]">
+                      {meta}
+                    </p>
+                  </button>
                   <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      className={`${btnGhost} ${btnSm}`}
-                      onClick={() => onLoad(item.id)}
-                    >
-                      {t("nav.load")}
-                    </button>
                     <button
                       type="button"
                       className={`${btnDanger} ${btnSm}`}

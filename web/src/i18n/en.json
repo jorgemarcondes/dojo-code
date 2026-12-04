@@ -32,7 +32,7 @@
 
   "library.title": "My library",
   "library.empty": "No saved challenges yet. Use Create challenge to get started.",
-  "library.summary": "{challenges} challenge{chSuffix} · {tests} test case{tSuffix}. Select an item in the sidebar to load.",
+  "library.summary": "{challenges} challenge{chSuffix} · {tests} test case{tSuffix}. Click a challenge in the sidebar to open it.",
 
   "modal.createTitle": "Create challenge",
   "modal.close": "Close",
