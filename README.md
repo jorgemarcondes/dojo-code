@@ -36,8 +36,8 @@ Then open [http://localhost:3000](http://localhost:3000) (or whatever `PORT` you
 ## Workflow
 
 1. Click **Criar desafio** (header) to open the **create modal** (statement → Gerar JSON → paste JSON → Salvar desafio).
-2. On save, the desafio is added to **Minha biblioteca** (sidebar). If `test_cases` is empty, up to three cases come from the desafio’s own `examples` field (no bundled sample).
-3. **Carregar** a desafio → LeetCode-style split view: scrollable statement (left) + CodeMirror TypeScript editor (right). No generate/save controls on this screen.
+2. On save (atomic): the desafio is added to **Minha biblioteca** and the app navigates to `/challenges/:id`, opening that desafio’s workspace immediately. If `test_cases` is empty, up to three cases come from the desafio’s own `examples` field (no bundled sample).
+3. Click a desafio in the sidebar (or open `/challenges/:id`) → LeetCode-style split view: scrollable statement (left) + CodeMirror TypeScript editor (right). No generate/save controls on this screen. The sidebar highlights the challenge that matches the URL; browser back/forward updates the selection.
 4. In the workspace, **Adicionar casos de teste** opens the existing generate/apply test-cases flow (modal). Paste AI `test_cases` JSON and apply (updates via `PUT` when already saved).
 5. Click **Rodar testes** — local Express runs each case via `child_process` (3s timeout).
 

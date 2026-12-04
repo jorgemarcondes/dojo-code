@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { I18nProvider } from "./i18n/context";
 import { applyTheme, resolveInitialTheme } from "./lib/theme";
@@ -15,8 +16,10 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <I18nProvider>
-      <App />
-    </I18nProvider>
+    <BrowserRouter>
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    </BrowserRouter>
   </StrictMode>
 );

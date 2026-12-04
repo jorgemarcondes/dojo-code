@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import type { Problem, RunResponse } from "@shared/types";
 import {
   copyPromptWithContext,
@@ -47,10 +48,30 @@ function isSaveableDesafio(value: unknown): value is Problem {
   );
 }
 
+function viewFromPath(
+  pathname: string,
+  challengeId: number | null
+): AppView {
+  if (challengeId != null) return "workspace";
+  if (pathname.startsWith("/library")) return "library";
+  return "dashboard";
+}
+
 export default function App() {
   const { t } = useI18n();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const challengeMatch = useMatch("/challenges/:challengeId");
+  const routeChallengeId = useMemo(() => {
+    const raw = challengeMatch?.params.challengeId;
+    if (!raw) return null;
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }, [challengeMatch]);
+
+  const view = viewFromPath(location.pathname, routeChallengeId);
+
   const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme());
-  const [view, setView] = useState<AppView>("dashboard");
   const [createOpen, setCreateOpen] = useState(false);
   const [testCasesOpen, setTestCasesOpen] = useState(false);
 
@@ -157,6 +178,66 @@ export default function App() {
     return saved.id;
   }
 
+  const loadChallengeById = useCallback(
+    async (id: number) => {
+      setHistoryStatus({ message: t("status.loadingChallenge"), kind: null });
+      try {
+        const data = await getProblem(id);
+        const raw = String(data.content || "");
+        const problem = parseAiJson<unknown>(raw);
+        if (!isSaveableDesafio(problem)) {
+          throw new Error(t("status.savedNeedsTitle"));
+        }
+        const normalized: Problem = {
+          ...problem,
+          test_cases: Array.isArray(problem.test_cases)
+            ? problem.test_cases
+            : [],
+        };
+        const pretty = JSON.stringify(normalized, null, 2);
+        applyProblem(normalized, pretty, { savedId: id });
+        setTestCasesInput("");
+        setGenerateTestsStatus(emptyStatus);
+        setApplyTestsStatus(emptyStatus);
+        setTestCasesOpen(false);
+        setHistoryStatus({ message: t("status.challengeLoaded"), kind: "ok" });
+      } catch (err) {
+        setCurrentProblem(null);
+        setCurrentRawJson(null);
+        setCurrentSavedId(null);
+        setCode("");
+        setResults(null);
+        setHistoryStatus({
+          message: t("status.loadFailed", {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+          kind: "error",
+        });
+      }
+    },
+    [t]
+  );
+
+  // URL → workspace: load challenge when /challenges/:id changes (incl. back/forward)
+  useEffect(() => {
+    if (routeChallengeId == null) {
+      if (view !== "workspace") {
+        setTestCasesOpen(false);
+      }
+      return;
+    }
+    if (currentSavedId === routeChallengeId && currentProblem) {
+      return;
+    }
+    void loadChallengeById(routeChallengeId);
+  }, [
+    routeChallengeId,
+    currentSavedId,
+    currentProblem,
+    loadChallengeById,
+    view,
+  ]);
+
   function handleCriarDesafio() {
     setStatement("");
     setJsonInput("");
@@ -167,13 +248,6 @@ export default function App() {
 
   function handleCloseCreate() {
     setCreateOpen(false);
-  }
-
-  function handleNavigate(next: AppView) {
-    setView(next);
-    if (next !== "workspace") {
-      setTestCasesOpen(false);
-    }
   }
 
   async function handleGenerate() {
@@ -282,6 +356,7 @@ export default function App() {
           const saved = await createProblem(nextProblem.title, nextRaw);
           setCurrentSavedId(saved.id);
           await refreshHistory();
+          navigate(`/challenges/${saved.id}`, { replace: true });
           setApplyTestsStatus({
             message: t("status.testsAppliedSavedShort", {
               count: testCases.length,
@@ -334,8 +409,9 @@ export default function App() {
         ensureInitialTestCases(base);
       const pretty = JSON.stringify(problem, null, 2);
 
+      // Atomic: persist → refresh library → open workspace for this challenge
       const id = await persistProblem(problem, pretty, null);
-      setCurrentSavedId(id);
+      applyProblem(problem, pretty, { savedId: id });
       await refreshHistory();
 
       setSaveStatus({
@@ -351,11 +427,11 @@ export default function App() {
       setCreateOpen(false);
       setStatement("");
       setJsonInput("");
-      setCurrentProblem(null);
-      setCurrentRawJson(null);
-      setCurrentSavedId(null);
-      setCode("");
-      setView("library");
+      setTestCasesInput("");
+      setGenerateTestsStatus(emptyStatus);
+      setApplyTestsStatus(emptyStatus);
+      setTestCasesOpen(false);
+      navigate(`/challenges/${id}`);
     } catch (err) {
       setSaveStatus({
         message: t("status.saveFailed", {
@@ -368,50 +444,19 @@ export default function App() {
     }
   }
 
-  async function handleLoadSaved(id: number) {
-    setHistoryStatus({ message: t("status.loadingChallenge"), kind: null });
-    try {
-      const data = await getProblem(id);
-      const raw = String(data.content || "");
-      const problem = parseAiJson<unknown>(raw);
-      if (!isSaveableDesafio(problem)) {
-        throw new Error(t("status.savedNeedsTitle"));
-      }
-      const normalized: Problem = {
-        ...problem,
-        test_cases: Array.isArray(problem.test_cases) ? problem.test_cases : [],
-      };
-      const pretty = JSON.stringify(normalized, null, 2);
-      applyProblem(normalized, pretty, { savedId: id });
-      setTestCasesInput("");
-      setGenerateTestsStatus(emptyStatus);
-      setApplyTestsStatus(emptyStatus);
-      setTestCasesOpen(false);
-      setHistoryStatus({ message: t("status.challengeLoaded"), kind: "ok" });
-      setView("workspace");
-    } catch (err) {
-      setHistoryStatus({
-        message: t("status.loadFailed", {
-          error: err instanceof Error ? err.message : String(err),
-        }),
-        kind: "error",
-      });
-    }
-  }
-
   async function handleDeleteSaved(id: number) {
     if (!window.confirm(t("status.confirmDelete"))) return;
     setHistoryStatus({ message: t("status.deleting"), kind: null });
     try {
       await deleteProblem(id);
-      if (currentSavedId === id) {
+      if (currentSavedId === id || routeChallengeId === id) {
         setCurrentSavedId(null);
         setCurrentProblem(null);
         setCurrentRawJson(null);
         setCode("");
         setResults(null);
-        setView("library");
         setTestCasesOpen(false);
+        navigate("/library");
       }
       await refreshHistory();
       setHistoryStatus({ message: t("status.challengeDeleted"), kind: "ok" });
@@ -472,12 +517,11 @@ export default function App() {
       <div className="grid min-h-screen grid-cols-1 items-start md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
         <Sidebar
           view={view}
+          activeChallengeId={routeChallengeId}
           problems={problems}
           status={historyStatus.message}
           statusKind={historyStatus.kind}
-          onNavigate={handleNavigate}
           onRefresh={() => void refreshHistory()}
-          onLoad={(id) => void handleLoadSaved(id)}
           onDelete={(id) => void handleDeleteSaved(id)}
         />
 
@@ -553,6 +597,12 @@ export default function App() {
                 setTestCasesOpen(true);
               }}
             />
+          ) : null}
+
+          {view === "workspace" && !currentProblem && routeChallengeId ? (
+            <p className="text-sm text-slate-500 dark:text-[#9aa8b8]">
+              {historyStatus.message || t("status.loadingChallenge")}
+            </p>
           ) : null}
 
           {view !== "workspace" ? (
