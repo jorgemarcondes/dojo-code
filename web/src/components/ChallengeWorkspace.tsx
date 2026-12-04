@@ -7,6 +7,8 @@ import CodeEditor from "./CodeEditor";
 import ProblemPanel from "./ProblemPanel";
 import StatusMessage from "./StatusMessage";
 
+export type EditorSaveStatus = "idle" | "saving" | "saved" | "error";
+
 type Props = {
   problem: Problem;
   code: string;
@@ -16,6 +18,7 @@ type Props = {
   results: RunResponse | null;
   running: boolean;
   savedId: number | null;
+  editorSaveStatus: EditorSaveStatus;
   onCodeChange: (value: string) => void;
   onRun: () => void;
   onOpenTestCases: () => void;
@@ -50,12 +53,22 @@ export default function ChallengeWorkspace({
   results,
   running,
   savedId,
+  editorSaveStatus,
   onCodeChange,
   onRun,
   onOpenTestCases,
   onOpenSettings,
 }: Props) {
   const { t } = useI18n();
+
+  const saveStatusLabel =
+    editorSaveStatus === "saving"
+      ? t("editor.saving")
+      : editorSaveStatus === "saved"
+        ? t("editor.saved")
+        : editorSaveStatus === "error"
+          ? t("editor.saveFailed")
+          : null;
 
   return (
     <div className="flex min-h-[calc(100vh-11rem)] flex-col gap-3 lg:h-[calc(100vh-9rem)] lg:min-h-0 lg:flex-row lg:gap-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-slate-200 lg:bg-white dark:lg:border-[#2a3441] dark:lg:bg-[#171d25]">
@@ -100,14 +113,28 @@ export default function ChallengeWorkspace({
           <p className="m-0 text-[0.78rem] font-semibold uppercase tracking-wide text-slate-500 dark:text-[#9aa8b8]">
             {t("workspace.code")}
           </p>
-          <button
-            type="button"
-            className={btnPrimary}
-            disabled={running}
-            onClick={onRun}
-          >
-            {t("editor.run")}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {savedId != null && saveStatusLabel ? (
+              <span
+                className={
+                  editorSaveStatus === "error"
+                    ? "text-[0.78rem] text-dojo-danger"
+                    : "text-[0.78rem] text-slate-500 dark:text-[#9aa8b8]"
+                }
+                aria-live="polite"
+              >
+                {saveStatusLabel}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={running}
+              onClick={onRun}
+            >
+              {t("editor.run")}
+            </button>
+          </div>
         </div>
         <div className="min-h-0 flex-1 overflow-hidden p-2 sm:p-3">
           <CodeEditor
