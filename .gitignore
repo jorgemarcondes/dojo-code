@@ -11,5 +11,7 @@ dist/
 data/*.db
 data/
 
-# Personal local drafts (not shipped)
-sandbox/
+# Personal local drafts (not shipped); keep tracked helpers
+sandbox/*
+!sandbox/README.md
+!sandbox/tsconfig.json
