@@ -25,6 +25,7 @@ type Props = {
   onRun: () => void;
   onOpenTestCases: () => void;
   onOpenSettings: () => void;
+  onAttemptStarted?: () => void;
 };
 
 /** Clear gear/cog (not a sun/rays icon). */
@@ -62,6 +63,7 @@ export default function ChallengeWorkspace({
   onRun,
   onOpenTestCases,
   onOpenSettings,
+  onAttemptStarted,
 }: Props) {
   const { t } = useI18n();
 
@@ -88,6 +90,7 @@ export default function ChallengeWorkspace({
             <AttemptTimer
               ref={timerRef}
               resetKey={savedId ?? problem.title}
+              onStarted={onAttemptStarted}
             />
             <button
               type="button"

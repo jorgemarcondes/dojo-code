@@ -17,16 +17,20 @@ export type AttemptTimerHandle = {
 
 type Props = {
   resetKey?: number | string | null;
+  /** Fired the first time Start is pressed for this resetKey. */
+  onStarted?: () => void;
 };
 
 const AttemptTimer = forwardRef<AttemptTimerHandle, Props>(
-  function AttemptTimer({ resetKey }, ref) {
+  function AttemptTimer({ resetKey, onStarted }, ref) {
     const { t } = useI18n();
     const [running, setRunning] = useState(false);
     const [elapsedMs, setElapsedMs] = useState(0);
     const startedAtRef = useRef<number | null>(null);
     const accumulatedRef = useRef(0);
     const hasStartedRef = useRef(false);
+    const onStartedRef = useRef(onStarted);
+    onStartedRef.current = onStarted;
 
     function readElapsedMs(): number {
       if (startedAtRef.current != null) {
@@ -62,9 +66,13 @@ const AttemptTimer = forwardRef<AttemptTimerHandle, Props>(
 
     function handleStart() {
       if (running) return;
+      const firstStart = !hasStartedRef.current;
       hasStartedRef.current = true;
       startedAtRef.current = Date.now();
       setRunning(true);
+      if (firstStart) {
+        onStartedRef.current?.();
+      }
     }
 
     function handlePause() {

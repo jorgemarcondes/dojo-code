@@ -16,6 +16,7 @@ import {
   saveProblem,
   setProblemCompletion,
   setProblemFolder,
+  setProblemStarted,
   updateFolder,
   updateProblem,
 } from "./problems-db.js";
@@ -439,6 +440,28 @@ app.delete("/api/problems/:id", async (req, res) => {
     console.error(err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Failed to delete problem",
+    });
+  }
+});
+
+app.patch("/api/problems/:id/started", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: "Invalid problem id" });
+      return;
+    }
+
+    const saved = await setProblemStarted(id);
+    if (!saved) {
+      res.status(404).json({ error: "Problem not found" });
+      return;
+    }
+    res.json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to mark started",
     });
   }
 });

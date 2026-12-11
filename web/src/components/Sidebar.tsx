@@ -140,6 +140,60 @@ function problemFolderId(item: SavedProblemSummary): number | null {
     : null;
 }
 
+function challengeProgress(item: SavedProblemSummary): {
+  started: boolean;
+  completed: boolean;
+  completionMs: number | null;
+} {
+  const completionMs =
+    typeof item.completion_ms === "number" && Number.isFinite(item.completion_ms)
+      ? item.completion_ms
+      : null;
+  const completed = completionMs != null;
+  const started =
+    completed ||
+    item.started === true ||
+    (typeof item.started_at === "string" && item.started_at.trim() !== "");
+  return { started, completed, completionMs };
+}
+
+function ProgressChecks({
+  started,
+  completed,
+  duration,
+}: {
+  started: boolean;
+  completed: boolean;
+  duration: string | null;
+}) {
+  const { t } = useI18n();
+  if (!started && !completed) return null;
+
+  const count = completed ? 2 : 1;
+  const title = completed
+    ? duration
+      ? t("nav.completedTitle", { duration })
+      : t("nav.completedPlainTitle")
+    : t("nav.startedTitle");
+  const aria = completed
+    ? duration
+      ? t("nav.completedAria", { duration })
+      : t("nav.completedPlainAria")
+    : t("nav.startedAria");
+
+  return (
+    <span
+      className="mt-0.5 inline-flex shrink-0 items-center gap-px text-dojo-pass"
+      title={title}
+      aria-label={aria}
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <CheckIcon key={index} />
+      ))}
+    </span>
+  );
+}
+
 function ChallengeItem({
   item,
   selected,
@@ -151,11 +205,7 @@ function ChallengeItem({
   onDragStart: (event: DragEvent, problemId: number) => void;
   children?: ReactNode;
 }) {
-  const { t } = useI18n();
-  const completionMs =
-    typeof item.completion_ms === "number" && Number.isFinite(item.completion_ms)
-      ? item.completion_ms
-      : null;
+  const { started, completed, completionMs } = challengeProgress(item);
   const duration = completionMs != null ? formatElapsed(completionMs) : null;
 
   return (
@@ -174,17 +224,19 @@ function ChallengeItem({
         to={`/challenges/${item.id}`}
         className="m-0 block w-full cursor-pointer border-0 bg-transparent p-0 text-left no-underline"
       >
-        <p className="m-0 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
-          {item.title}
-        </p>
+        <div className="flex items-start justify-between gap-2">
+          <p className="m-0 min-w-0 flex-1 break-words text-[0.88rem] font-semibold leading-snug text-slate-900 dark:text-[#e7ecf2]">
+            {item.title}
+          </p>
+          <ProgressChecks
+            started={started}
+            completed={completed}
+            duration={duration}
+          />
+        </div>
         {duration != null ? (
-          <p
-            className="m-0 mt-1 flex items-center gap-1.5 text-[0.72rem] text-slate-500 dark:text-[#9aa8b8]"
-            title={t("nav.completedTitle", { duration })}
-            aria-label={t("nav.completedAria", { duration })}
-          >
-            <CheckIcon />
-            <span className="font-mono tabular-nums">{duration}</span>
+          <p className="m-0 mt-1 font-mono text-[0.72rem] tabular-nums text-slate-500 dark:text-[#9aa8b8]">
+            {duration}
           </p>
         ) : null}
       </NavLink>

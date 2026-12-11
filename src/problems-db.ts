@@ -14,6 +14,13 @@ export type SavedProblemSummary = {
   title: string;
   created_at: string;
   test_case_count: number;
+  /**
+   * True once an attempt has begun (timer started).
+   * Remains true after completion. Derived from started_at.
+   */
+  started: boolean;
+  /** ISO timestamp when the attempt first started; null if not started. */
+  started_at: string | null;
   /** Elapsed attempt time in ms when first all-green; null if not completed. */
   completion_ms: number | null;
   /** Folder id, or null when at library root. */
@@ -96,11 +103,15 @@ function ensureSchema(database: Database): void {
       title TEXT NOT NULL,
       content TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      started_at TEXT,
       completion_ms INTEGER,
       folder_id INTEGER,
       sort_order INTEGER NOT NULL DEFAULT 0
     )
   `);
+  if (!tableHasColumn(database, "problems", "started_at")) {
+    database.run("ALTER TABLE problems ADD COLUMN started_at TEXT");
+  }
   if (!tableHasColumn(database, "problems", "completion_ms")) {
     database.run("ALTER TABLE problems ADD COLUMN completion_ms INTEGER");
   }
@@ -113,6 +124,12 @@ function ensureSchema(database: Database): void {
     );
     normalizeProblemSortOrder(database);
   }
+  // Challenges already completed before started_at existed count as started.
+  database.run(
+    `UPDATE problems
+     SET started_at = COALESCE(started_at, created_at)
+     WHERE completion_ms IS NOT NULL AND started_at IS NULL`
+  );
 }
 
 function containerKey(folderId: number | null): string {
@@ -160,6 +177,12 @@ function parseCompletionMs(value: unknown): number | null {
   if (value == null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
+function parseStartedAt(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  const s = String(value).trim();
+  return s ? s : null;
 }
 
 function parseFolderId(value: unknown): number | null {
@@ -346,10 +369,28 @@ export async function reorderFolders(orderedIds: number[]): Promise<Folder[]> {
   return listFolders();
 }
 
+function summaryFromRecord(
+  record: Record<string, unknown>
+): SavedProblemSummary {
+  const content = String(record.content ?? "");
+  const startedAt = parseStartedAt(record.started_at);
+  return {
+    id: Number(record.id),
+    title: String(record.title),
+    created_at: String(record.created_at),
+    test_case_count: countTestCases(content),
+    started: startedAt != null,
+    started_at: startedAt,
+    completion_ms: parseCompletionMs(record.completion_ms),
+    folder_id: parseFolderId(record.folder_id),
+    sort_order: Number(record.sort_order ?? 0),
+  };
+}
+
 export async function listProblems(): Promise<SavedProblemSummary[]> {
   const database = await getDb();
   const result = database.exec(
-    `SELECT id, title, content, created_at, completion_ms, folder_id, sort_order
+    `SELECT id, title, content, created_at, started_at, completion_ms, folder_id, sort_order
      FROM problems
      ORDER BY
        CASE WHEN folder_id IS NULL THEN 0 ELSE 1 END ASC,
@@ -365,16 +406,7 @@ export async function listProblems(): Promise<SavedProblemSummary[]> {
     columns.forEach((col, i) => {
       record[col] = row[i];
     });
-    const content = String(record.content ?? "");
-    return {
-      id: Number(record.id),
-      title: String(record.title),
-      created_at: String(record.created_at),
-      test_case_count: countTestCases(content),
-      completion_ms: parseCompletionMs(record.completion_ms),
-      folder_id: parseFolderId(record.folder_id),
-      sort_order: Number(record.sort_order ?? 0),
-    };
+    return summaryFromRecord(record);
   });
 }
 
@@ -545,13 +577,46 @@ export async function deleteProblem(id: number): Promise<boolean> {
 }
 
 /**
+ * Mark attempt as started (first timer/start). Idempotent.
+ * Returns the problem summary, or null if missing.
+ */
+export async function setProblemStarted(
+  id: number
+): Promise<SavedProblemSummary | null> {
+  const database = await getDb();
+  const exists = database.prepare("SELECT id FROM problems WHERE id = ?");
+  exists.bind([id]);
+  if (!exists.step()) {
+    exists.free();
+    return null;
+  }
+  exists.free();
+
+  database.run(
+    `UPDATE problems
+     SET started_at = datetime('now')
+     WHERE id = ? AND started_at IS NULL`,
+    [id]
+  );
+  await persist();
+
+  const list = await listProblems();
+  return list.find((p) => p.id === id) ?? null;
+}
+
+/**
  * Persist first completion time (ms). No-op if already completed.
- * Returns current completion_ms after the call, or null if problem missing.
+ * Also ensures started_at is set. Returns summary fields for dashboard/UI.
  */
 export async function setProblemCompletion(
   id: number,
   completionMs: number
-): Promise<{ id: number; completion_ms: number } | null> {
+): Promise<{
+  id: number;
+  started: boolean;
+  started_at: string | null;
+  completion_ms: number;
+} | null> {
   const database = await getDb();
   const exists = database.prepare("SELECT id FROM problems WHERE id = ?");
   exists.bind([id]);
@@ -563,21 +628,32 @@ export async function setProblemCompletion(
 
   const ms = Math.max(0, Math.floor(completionMs));
   database.run(
-    "UPDATE problems SET completion_ms = ? WHERE id = ? AND completion_ms IS NULL",
+    `UPDATE problems
+     SET
+       completion_ms = CASE WHEN completion_ms IS NULL THEN ? ELSE completion_ms END,
+       started_at = CASE WHEN started_at IS NULL THEN datetime('now') ELSE started_at END
+     WHERE id = ?`,
     [ms, id]
   );
   await persist();
 
   const stmt = database.prepare(
-    "SELECT completion_ms FROM problems WHERE id = ?"
+    "SELECT started_at, completion_ms FROM problems WHERE id = ?"
   );
   stmt.bind([id]);
   if (!stmt.step()) {
     stmt.free();
     return null;
   }
-  const current = parseCompletionMs(stmt.getAsObject().completion_ms);
+  const row = stmt.getAsObject();
   stmt.free();
+  const startedAt = parseStartedAt(row.started_at);
+  const current = parseCompletionMs(row.completion_ms);
   if (current == null) return null;
-  return { id, completion_ms: current };
+  return {
+    id,
+    started: startedAt != null,
+    started_at: startedAt,
+    completion_ms: current,
+  };
 }
