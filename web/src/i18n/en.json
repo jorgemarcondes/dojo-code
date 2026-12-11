@@ -83,7 +83,16 @@
   "profile.langPt": "PT",
 
   "dashboard.title": "Dashboard",
-  "dashboard.subtitle": "Summary of your local challenge library.",
+  "dashboard.subtitle": "Progress across your local challenge library.",
+  "dashboard.empty": "No saved challenges yet. Create one to start tracking progress.",
+  "dashboard.libraryMeta": "{challenges} challenges · {tests} test cases",
+  "dashboard.progressAria": "{completed} completed, {started} started, {notStarted} not started",
+  "dashboard.completed": "Completed",
+  "dashboard.started": "Started",
+  "dashboard.notStarted": "Not started",
+  "dashboard.bestTime": "Best",
+  "dashboard.averageTime": "Average",
+  "dashboard.noTimes": "Complete a challenge with the attempt timer to see best and average times.",
   "dashboard.challenges": "Challenges",
   "dashboard.testCases": "Test cases",
 

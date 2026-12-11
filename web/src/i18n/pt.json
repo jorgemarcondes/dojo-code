@@ -83,7 +83,16 @@
   "profile.langPt": "PT",
 
   "dashboard.title": "Dashboard",
-  "dashboard.subtitle": "Resumo da sua biblioteca local de desafios.",
+  "dashboard.subtitle": "Progresso na sua biblioteca local de desafios.",
+  "dashboard.empty": "Nenhum desafio salvo ainda. Crie um para começar a acompanhar o progresso.",
+  "dashboard.libraryMeta": "{challenges} desafios · {tests} casos de teste",
+  "dashboard.progressAria": "{completed} concluídos, {started} iniciados, {notStarted} não iniciados",
+  "dashboard.completed": "Concluídos",
+  "dashboard.started": "Iniciados",
+  "dashboard.notStarted": "Não iniciados",
+  "dashboard.bestTime": "Melhor",
+  "dashboard.averageTime": "Média",
+  "dashboard.noTimes": "Conclua um desafio com o timer de tentativa para ver o melhor tempo e a média.",
   "dashboard.challenges": "Desafios",
   "dashboard.testCases": "Casos de teste",
 
