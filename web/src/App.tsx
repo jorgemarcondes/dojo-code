@@ -935,10 +935,7 @@ export default function App() {
           </header>
 
           {view === "dashboard" ? (
-            <DashboardView
-              challengeCount={problems.length}
-              testCaseCount={totalTestCases}
-            />
+            <DashboardView problems={problems} />
           ) : null}
 
           {view === "library" ? (
