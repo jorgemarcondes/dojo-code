@@ -11,6 +11,7 @@ import {
   listFolders,
   listProblems,
   markProblemCompletion,
+  markProblemStarted,
   moveProblemToFolder,
   reorderFolders,
   reorderProblems,
@@ -774,6 +775,28 @@ export default function App() {
     }
   }
 
+  async function handleAttemptStarted() {
+    if (currentSavedId == null) return;
+    try {
+      // Idempotent on the server — safe to call every first Start for this load.
+      const saved = await markProblemStarted(currentSavedId);
+      setProblems((prev) =>
+        prev.map((p) =>
+          p.id === saved.id
+            ? {
+                ...p,
+                started: saved.started ?? true,
+                started_at: saved.started_at ?? p.started_at,
+                completion_ms: saved.completion_ms ?? p.completion_ms,
+              }
+            : p
+        )
+      );
+    } catch {
+      /* started persist is best-effort; timer still runs locally */
+    }
+  }
+
   async function handleRun() {
     if (!currentProblem) {
       setRunStatus({
@@ -822,7 +845,12 @@ export default function App() {
             setProblems((prev) =>
               prev.map((p) =>
                 p.id === saved.id
-                  ? { ...p, completion_ms: saved.completion_ms }
+                  ? {
+                      ...p,
+                      started: saved.started,
+                      started_at: saved.started_at,
+                      completion_ms: saved.completion_ms,
+                    }
                   : p
               )
             );
@@ -945,6 +973,7 @@ export default function App() {
               timerRef={attemptTimerRef}
               onCodeChange={setCode}
               onRun={() => void handleRun()}
+              onAttemptStarted={() => void handleAttemptStarted()}
               onOpenTestCases={() => {
                 setGenerateTestsStatus(emptyStatus);
                 setApplyTestsStatus(emptyStatus);

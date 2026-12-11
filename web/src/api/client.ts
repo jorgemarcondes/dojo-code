@@ -5,6 +5,13 @@ export type SavedProblemSummary = {
   title: string;
   created_at: string;
   test_case_count?: number;
+  /**
+   * True once an attempt has begun (timer started).
+   * Remains true after completion. Prefer this over inferring from started_at.
+   */
+  started?: boolean;
+  /** ISO timestamp when the attempt first started; null/undefined if not started. */
+  started_at?: string | null;
   /** Elapsed attempt time in ms when first all-green; null/undefined if not completed. */
   completion_ms?: number | null;
   /** Folder id, or null/undefined when at library root. */
@@ -212,10 +219,27 @@ export async function deleteProblem(id: number): Promise<void> {
   }
 }
 
+export async function markProblemStarted(
+  id: number
+): Promise<SavedProblemSummary> {
+  const res = await fetch(`/api/problems/${id}/started`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+  });
+  const data = (await res.json()) as SavedProblemSummary & { error?: string };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
 export async function markProblemCompletion(
   id: number,
   completionMs: number
-): Promise<{ id: number; completion_ms: number }> {
+): Promise<{
+  id: number;
+  started: boolean;
+  started_at: string | null;
+  completion_ms: number;
+}> {
   const res = await fetch(`/api/problems/${id}/completion`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -223,12 +247,20 @@ export async function markProblemCompletion(
   });
   const data = (await res.json()) as {
     id?: number;
+    started?: boolean;
+    started_at?: string | null;
     completion_ms?: number;
     error?: string;
   };
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  const startedAt =
+    data.started_at == null || data.started_at === ""
+      ? null
+      : String(data.started_at);
   return {
     id: Number(data.id),
+    started: data.started === true || startedAt != null,
+    started_at: startedAt,
     completion_ms: Number(data.completion_ms),
   };
 }
